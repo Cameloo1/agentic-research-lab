@@ -1,0 +1,65 @@
+id: business-market-research
+title: Business market research with visible unknowns
+goal: Plan a market research brief that separates sourced findings from unknowns and uncited assumptions.
+domain: business
+risk_level: low
+created_at: 2026-05-07T00:00:00.000Z
+version: 0.1.0
+runtime:
+  mode: dry_run
+  codex_runtime: none
+  sandbox: workspace-write
+  network: none
+  approval_policy: never
+success_metrics:
+  - id: unknowns-visible
+    description: Unsupported market claims remain unknown or not tested.
+    measurement: evidence health
+    target: unsupported_claim_rate == 0
+budgets:
+  max_minutes: 20
+  max_agent_turns: 4
+  max_tool_calls: 20
+  max_estimated_cost_usd: 1
+permissions:
+  filesystem:
+    read_roots:
+      - ./workspace
+    write_roots:
+      - ./.arl/runs/{run_id}/workspace
+    forbidden_roots:
+      - ~/.ssh
+      - ~/.aws
+      - ~/.codex
+  network:
+    mode: none
+    allowlist: []
+  commands:
+    allow:
+      - python
+      - node
+    deny:
+      - rm -rf
+      - danger-full-access
+  secrets:
+    mode: none
+    allowed_names: []
+  mcp:
+    enabled: false
+    allowed_servers: []
+    require_approval: true
+  tools:
+    allow: []
+    deny: []
+    require_manifests: true
+required_outputs:
+  - hypotheses.json
+  - experiment_plan.json
+  - claims.json
+  - evidence.json
+  - report.md
+forbidden_actions:
+  - use private customer data without permission
+forbidden_claims:
+  - market leadership without cited source
+metadata: {}

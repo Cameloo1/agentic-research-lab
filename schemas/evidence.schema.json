@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autoresearch.local/schemas/evidence.schema.json",
+  "title": "Evidence",
+  "type": "object",
+  "required": ["evidence_id", "run_id", "type", "summary", "uri", "hash", "created_at", "producer", "strength"],
+  "properties": {
+    "evidence_id": { "type": "string" },
+    "run_id": { "type": "string" },
+    "type": { "type": "string", "enum": ["source", "command_output", "test_result", "metric", "artifact", "log", "replication", "review", "codex_event", "codex_item", "codex_final_message", "unknown_marker"] },
+    "summary": { "type": "string" },
+    "uri": { "type": "string" },
+    "hash": { "type": "string" },
+    "created_at": { "type": "string" },
+    "producer": { "type": "string" },
+    "strength": { "type": "string", "enum": ["strong", "medium", "weak", "unknown"] }
+  }
+}
+

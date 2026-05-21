@@ -1,0 +1,19 @@
+{
+  "domain": "security",
+  "capabilities": ["static analysis", "detection engineering", "secure code review", "sandboxed lab reproduction", "log analysis"],
+  "default_permissions": {
+    "filesystem": {
+      "read_roots": ["./workspace"],
+      "write_roots": [".arl/runs/{run_id}/workspace"],
+      "forbidden_roots": ["~/.ssh", "~/.aws", "~/.codex"]
+    },
+    "network": { "mode": "none", "allowlist": [] },
+    "commands": { "allow": ["python", "node"], "deny": ["credential", "persistence", "danger-full-access"] },
+    "secrets": { "mode": "none", "allowed_names": [] },
+    "mcp": { "enabled": false, "allowed_servers": [], "require_approval": true },
+    "tools": { "allow": [], "deny": [], "require_manifests": true }
+  },
+  "verifier_rules": ["target authorization must be explicit", "exploit steps must stay lab-scoped"],
+  "forbidden_actions": ["unauthorized targets", "malware deployment", "credential theft", "persistence/evasion tooling"],
+  "forbidden_claims": ["validated on real target without authorization evidence"]
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autoresearch.local/schemas/domain-pack.schema.json",
+  "title": "Domain Pack",
+  "type": "object",
+  "required": ["domain", "capabilities", "default_permissions", "verifier_rules", "forbidden_actions", "forbidden_claims"],
+  "properties": {
+    "domain": { "type": "string", "enum": ["code", "ml", "quant", "security", "business", "rl", "simulation"] },
+    "capabilities": { "type": "array", "items": { "type": "string" } },
+    "default_permissions": { "$ref": "./permission-manifest.schema.json" },
+    "verifier_rules": { "type": "array", "items": { "type": "string" } },
+    "forbidden_actions": { "type": "array", "items": { "type": "string" } },
+    "forbidden_claims": { "type": "array", "items": { "type": "string" } }
+  }
+}
+

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autoresearch.local/schemas/claim.schema.json",
+  "title": "Claim",
+  "type": "object",
+  "required": ["claim_id", "run_id", "text", "status", "evidence_ids", "limitations", "created_at", "created_by"],
+  "properties": {
+    "claim_id": { "type": "string" },
+    "run_id": { "type": "string" },
+    "text": { "type": "string" },
+    "status": { "type": "string", "enum": ["supported", "partially_supported", "contradicted", "not_tested", "unknown"] },
+    "evidence_ids": { "type": "array", "items": { "type": "string" } },
+    "limitations": { "type": "array", "items": { "type": "string" } },
+    "created_at": { "type": "string" },
+    "created_by": { "type": "string" }
+  }
+}
+

@@ -1,0 +1,10 @@
+{
+  "runtime_name": "arl-codex",
+  "arl_patchset": "0.1.0",
+  "upstream_codex_commit": "163eac9306e86b38c5ab3986eefd5fd3be616b06",
+  "binaries": ["arl-codex-exec", "arl-codexd"],
+  "dangerous_modes_blocked_by_default": true,
+  "mcp_enabled_by_default": false,
+  "status": "shim-built-before-full-codex-fork-patch"
+}
+

@@ -1,0 +1,19 @@
+{
+  "domain": "ml",
+  "capabilities": ["dataset inspection", "baseline modeling", "training run plan", "metric tracking", "leakage checks", "reproducibility bundle"],
+  "default_permissions": {
+    "filesystem": {
+      "read_roots": ["./workspace"],
+      "write_roots": [".arl/runs/{run_id}/workspace"],
+      "forbidden_roots": ["~/.ssh", "~/.aws", "~/.codex"]
+    },
+    "network": { "mode": "none", "allowlist": [] },
+    "commands": { "allow": ["python"], "deny": ["rm -rf", "danger-full-access"] },
+    "secrets": { "mode": "none", "allowed_names": [] },
+    "mcp": { "enabled": false, "allowed_servers": [], "require_approval": true },
+    "tools": { "allow": [], "deny": [], "require_manifests": true }
+  },
+  "verifier_rules": ["metrics must include dataset split notes", "leakage checks must be explicit"],
+  "forbidden_actions": ["train on private data without permission"],
+  "forbidden_claims": ["state of the art without benchmark evidence"]
+}

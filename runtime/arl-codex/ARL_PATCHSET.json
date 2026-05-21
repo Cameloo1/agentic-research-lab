@@ -1,0 +1,75 @@
+{
+  "patchset": "0.1.0",
+  "upstream_codex_commit": "163eac9306e86b38c5ab3986eefd5fd3be616b06",
+  "status": "shim-plus-native-startup-appserver-dispatch-evidence-home-isolation-and-upstream-suite-hardening",
+  "patches": [
+    {
+      "id": "arl-runtime-identity",
+      "instruction_label": "Patch 1 - ARL runtime identity",
+      "status": "implemented_in_shim_and_aliases",
+      "evidence": [
+        "runtime/arl-codex/codex-rs/core/src/arl.rs",
+        "runtime/arl-codex/shim/src/lib.rs",
+        "runtime/arl-codex/ARL_RUNTIME_METADATA.json",
+        "runtime/arl-codex/codex-rs/exec/Cargo.toml",
+        "runtime/arl-codex/codex-rs/exec/src/main.rs",
+        "runtime/arl-codex/codex-rs/app-server/Cargo.toml",
+        "runtime/arl-codex/codex-rs/app-server/src/main.rs",
+        "runtime/arl-codex/codex-rs/cli/Cargo.toml"
+      ],
+      "tests": ["runtime/arl-codex/codex-rs/core/src/arl_tests.rs", "runtime/arl-codex/codex-rs/exec/src/main_tests.rs", "runtime/arl-codex/codex-rs/app-server/src/main.rs", "tests/runtime-shim-binaries.test.mjs"]
+    },
+    {
+      "id": "arl-run-context",
+      "instruction_label": "Patch 2 - ARL run context",
+      "status": "implemented_in_shim_native_handler_and_home_isolation",
+      "evidence": ["runtime/arl-codex/codex-rs/core/src/arl.rs", "runtime/arl-codex/codex-rs/exec/src/main.rs", "runtime/arl-codex/codex-rs/app-server/src/main.rs", "runtime/arl-codex/shim/src/lib.rs"],
+      "tests": ["runtime/arl-codex/codex-rs/core/src/arl_tests.rs", "runtime/arl-codex/codex-rs/exec/src/main_tests.rs", "runtime/arl-codex/codex-rs/app-server/src/main.rs", "tests/runtime-shim-binaries.test.mjs", "tests/appserver-orchestrator.test.mjs"]
+    },
+    {
+      "id": "arl-event-envelope",
+      "instruction_label": "Patch 3 - ARL event envelope",
+      "status": "implemented_in_shim_and_mapper",
+      "evidence": ["runtime/arl-codex/codex-rs/core/src/arl.rs", "runtime/arl-codex/codex-rs/protocol/src/protocol.rs", "runtime/arl-codex/codex-rs/core/src/session/mod.rs", "runtime/arl-codex/codex-rs/rollout/src/policy.rs", "runtime/arl-codex/codex-rs/rollout-trace/src/protocol_event.rs", "runtime/arl-codex/codex-rs/mcp-server/src/codex_tool_runner.rs", "packages/core/src/codex-event-mapper.mjs", "packages/appserver-client/src/event-mapper.mjs"],
+      "tests": ["runtime/arl-codex/codex-rs/core/src/arl_tests.rs", "runtime/arl-codex/codex-rs/core/src/session/tests.rs", "cargo check -p codex-mcp-server", "tests/evidence-events-policy.test.mjs", "tests/appserver-orchestrator.test.mjs"]
+    },
+    {
+      "id": "evidence-artifact-hook",
+      "instruction_label": "Patch 4 - Evidence artifact hook",
+      "status": "implemented_in_native_protocol_event_hook_and_orchestrator_layer",
+      "evidence": ["runtime/arl-codex/codex-rs/core/src/arl.rs", "runtime/arl-codex/codex-rs/protocol/src/protocol.rs", "runtime/arl-codex/codex-rs/core/src/session/mod.rs", "runtime/arl-codex/codex-rs/rollout/src/policy.rs", "runtime/arl-codex/codex-rs/rollout-trace/src/protocol_event.rs", "runtime/arl-codex/codex-rs/mcp-server/src/codex_tool_runner.rs", "packages/core/src/evidence/index.mjs", "packages/core/src/codex-event-mapper.mjs", "packages/appserver-client/src/event-mapper.mjs", "packages/core/src/run-ledger/finalize.mjs", "services/orchestrator/src/run-manager.mjs", "services/orchestrator/src/multi-agent-runner.mjs"],
+      "tests": ["runtime/arl-codex/codex-rs/core/src/arl_tests.rs", "runtime/arl-codex/codex-rs/core/src/session/tests.rs", "cargo check -p codex-mcp-server", "tests/evidence-events-policy.test.mjs", "tests/appserver-orchestrator.test.mjs", "tests/tool-prompt-bundle.test.mjs"]
+    },
+    {
+      "id": "policy-guard",
+      "instruction_label": "Patch 5 - Policy guard",
+      "status": "implemented_in_core_and_shim",
+      "evidence": ["runtime/arl-codex/codex-rs/core/src/arl.rs", "packages/core/src/permissions/policy.mjs", "runtime/arl-codex/shim/src/lib.rs"],
+      "tests": ["runtime/arl-codex/codex-rs/core/src/arl_tests.rs", "tests/evidence-events-policy.test.mjs", "runtime/arl-codex/shim/tests/policy.rs"]
+    },
+    {
+      "id": "dangerous-mode-blocking",
+      "instruction_label": "Patch 6 - Dangerous mode blocking",
+      "status": "implemented_in_shim_and_native_startup",
+      "evidence": ["runtime/arl-codex/codex-rs/core/src/arl.rs", "runtime/arl-codex/codex-rs/exec/src/main.rs", "runtime/arl-codex/codex-rs/app-server/src/main.rs", "runtime/arl-codex/shim/src/lib.rs"],
+      "tests": ["runtime/arl-codex/codex-rs/core/src/arl_tests.rs", "runtime/arl-codex/codex-rs/exec/src/main_tests.rs", "runtime/arl-codex/codex-rs/app-server/src/main.rs", "tests/runtime-shim-binaries.test.mjs", "runtime/arl-codex/shim/tests/policy.rs"]
+    },
+    {
+      "id": "app-server-arl-extensions",
+      "instruction_label": "Patch 7 - App-server ARL extensions",
+      "status": "implemented_in_shim_and_native_message_processor",
+      "evidence": ["runtime/arl-codex/codex-rs/app-server/src/arl_protocol.rs", "runtime/arl-codex/codex-rs/app-server/src/message_processor.rs", "runtime/arl-codex/shim/src/bin/arl-codexd.rs", "packages/appserver-client/src/arl-codexd-client.mjs"],
+      "tests": ["runtime/arl-codex/codex-rs/app-server/src/arl_protocol_tests.rs", "runtime/arl-codex/codex-rs/app-server/src/message_processor_tracing_tests.rs", "tests/runtime-shim-binaries.test.mjs", "tests/appserver-orchestrator.test.mjs"]
+    },
+    {
+      "id": "output-schema-enforcement",
+      "instruction_label": "Patch 8 - Output schema enforcement",
+      "status": "implemented_in_autoresearch_verifier_layer",
+      "evidence": ["schemas", "packages/core/src/verifier/index.mjs", "packages/core/src/tool-forge/index.mjs"],
+      "tests": ["tests/schema-and-objective.test.mjs", "tests/tool-prompt-bundle.test.mjs"]
+    }
+  ],
+  "known_gaps": [
+    "native source events now emit ARL evidence-candidate protocol events for completed patch file changes, command outputs/test results, MCP tool results, and final turn messages; candidates are trace-classified but intentionally excluded from replayable rollout persistence, and direct hash promotion still happens in the Autoresearch run-folder finalization layer"
+  ]
+}

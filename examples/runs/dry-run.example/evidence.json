@@ -1,0 +1,14 @@
+[
+  {
+    "evidence_id": "evidence_001",
+    "run_id": "dry-run.example",
+    "type": "artifact",
+    "summary": "Sample dashboard fixture exists.",
+    "uri": "manifest.json",
+    "hash": "",
+    "created_at": "2026-05-07T00:00:00.000Z",
+    "producer": "fixture",
+    "strength": "medium"
+  }
+]
+

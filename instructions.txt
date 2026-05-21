@@ -1,0 +1,5267 @@
+
+
+For the **real Autoresearch Lab**, I would not treat Codex CLI as just an external binary you call forever.
+
+I would use a **staged hybrid**:
+
+```text
+Stage 1:
+Wrap the installed/public Codex CLI to learn the runtime surface quickly.
+
+Stage 2:
+Fork OpenAI Codex CLI, pin a known upstream commit, rename the product runtime, and patch it into an Autoresearch-native runtime.
+
+Stage 3:
+Build Autoresearch Lab around that forked runtime as your own controlled agent execution environment.
+```
+
+So the final architecture should be:
+
+```text
+Autoresearch Lab
+= Evidence-first research OS
++ forked Codex runtime
++ local sandbox/permission layer
++ research graph
++ dashboard
++ CL
++ verifier
++ domain packs
+```
+
+Not:
+
+```text
+Autoresearch Lab = script that repeatedly calls whatever codex binary is installed globally
+```
+
+And not:
+
+```text
+Autoresearch Lab = generic agent framework copied from traderbot
+```
+
+Your original concept was an auditable sandbox where Codex agents turn objectives into hypotheses, experiments, tools, artifacts, metrics, logs, critique, replication, and evidence-backed reports.  Your prior conversation also correctly identified Codex CLI subprocess/app-server orchestration as the stable automation path rather than UI textbox automation. 
+
+The important correction is this:
+
+> **Codex should not be merely a tool Autoresearch calls. A pinned, forked Codex runtime should become the agent execution substrate inside Autoresearch Lab.**
+
+OpenAI’s public Codex repo describes Codex CLI as a local coding agent and says the repo is Apache-2.0 licensed, which makes a fork legally plausible as long as license/notice requirements are respected. ([GitHub][1]) OpenAI’s Codex docs also describe Codex CLI as open source, built in Rust, and available on macOS, Windows, and Linux. ([OpenAI Developers][2])
+
+---
+
+# Strategic decision: wrapper vs fork
+
+## Option A — Run the installed Codex CLI every time
+
+This is the fastest path.
+
+Autoresearch would call commands like:
+
+```bash
+codex exec --json --sandbox workspace-write --cd <run-workspace> "<compiled prompt>"
+```
+
+Official docs say `codex exec` is built for non-interactive automation and can stream JSONL events; when `--json` is enabled, stdout becomes a JSON Lines stream with events such as `thread.started`, `turn.started`, `turn.completed`, `turn.failed`, `item.*`, and `error`. ([OpenAI Developers][3])
+
+Advantages:
+
+```text
+- Fastest MVP
+- No Rust fork maintenance at first
+- Uses official installed Codex
+- Easier to upgrade
+- Lower initial complexity
+- Good for validating demand and data model
+```
+
+Disadvantages:
+
+```text
+- You depend on the user’s installed Codex version.
+- You cannot deeply control runtime internals.
+- Event formats may drift.
+- You have less control over sandbox behavior.
+- You cannot insert evidence hooks everywhere you want.
+- You cannot fully own the app-server/dashboard protocol.
+- You cannot guarantee reproducibility across machines.
+```
+
+This is good for **Stage 1 only**.
+
+## Option B — Fork Codex CLI and patch it
+
+This is the better long-term architecture.
+
+You fork OpenAI Codex, pin an upstream commit, and build your own runtime distribution, probably named something like:
+
+```text
+arl-codex
+autoresearch-runtime
+arl-agent-runtime
+```
+
+Advantages:
+
+```text
+- You own the runtime environment.
+- You can add Autoresearch-specific event types.
+- You can enforce your own permission model.
+- You can embed claim/evidence hooks.
+- You can make app-server protocol extensions.
+- You can make the dashboard first-class.
+- You can create reproducible runtime builds.
+- You can pin and regression-test every upstream merge.
+```
+
+Disadvantages:
+
+```text
+- Much higher maintenance burden.
+- You must understand Rust/Codex internals.
+- You inherit security responsibility.
+- You must track upstream fast-moving changes.
+- You need a careful patch strategy.
+- You need your own release/build/test pipeline.
+```
+
+This is the correct end-state **if you are serious about building the full product**.
+
+## My recommendation
+
+Use this route:
+
+```text
+1. Build Autoresearch’s product contracts, run ledger, evidence kernel, and dashboard as independent layers.
+2. Add an ExternalCodexAdapter that calls stock Codex CLI for the first working MVP.
+3. Fork Codex CLI into arl-codex-runtime.
+4. Replace ExternalCodexAdapter with ForkedCodexRuntimeAdapter.
+5. Keep ExternalCodexAdapter as a fallback compatibility mode.
+```
+
+The key is to avoid prematurely hacking Codex before your evidence/run model is stable. But once that model is stable, yes, fork it.
+
+---
+
+# Final product build spec — Autoresearch Lab
+
+## 1. Product definition
+
+```text
+Autoresearch Lab is a Codex-native, local-first, auditable research operating system where AI agents turn objectives into hypotheses, experiments, artifacts, metrics, logs, and evidence-linked reports.
+```
+
+The system should support:
+
+```text
+- Coding research
+- ML experiments
+- Quant research and backtesting
+- Security research in authorized/sandboxed environments
+- Business/market research
+- RL experiments
+- Simulation/Isaac/Omniverse experiments later
+- Agent tool creation
+- Prompt/version/eval management
+```
+
+It must not become a vague “agent swarm.” The product should be organized around:
+
+```text
+Objective
+Hypothesis
+Experiment
+Run
+Artifact
+Evidence
+Claim
+Verification
+Report
+```
+
+The root invariant:
+
+```text
+Every claim is supported, partially supported, contradicted, not tested, or unknown.
+```
+
+---
+
+# 2. High-level architecture
+
+```text
+Existing dashboard app
+        |
+        v
+Autoresearch Dashboard Section
+        |
+        v
+Autoresearch TypeScript App Layer
+        |
+        v
+Research Core
+  - Objective contracts
+  - Run planner
+  - Prompt compiler
+  - Evidence kernel
+  - Claim registry
+  - Research graph
+  - Report builder
+  - Verifier
+        |
+        v
+Runtime Adapter Layer
+  - DryRunRuntimeAdapter
+  - ExternalCodexCliAdapter
+  - ForkedCodexRuntimeAdapter
+  - AppServerRuntimeAdapter
+  - DomainRuntimeAdapters
+        |
+        v
+Forked Codex Runtime
+  - arl-codex CLI
+  - arl-codex exec
+  - arl-codex app-server
+  - sandbox / approvals
+  - hooks
+  - MCP
+  - event stream
+        |
+        v
+Sandboxed workspaces
+  - run folder
+  - git worktree/temp repo
+  - artifacts
+  - logs
+  - metrics
+  - diffs
+  - reports
+```
+
+Codex App Server matters for the dashboard because OpenAI’s docs say `codex app-server` is intended for deep product integrations with authentication, conversation history, approvals, and streamed agent events. It uses JSON-RPC-style messages over JSONL stdio by default, with WebSocket marked experimental/unsupported. ([OpenAI Developers][4])
+
+So the architecture should use:
+
+```text
+codex exec style runtime -> batch jobs / CI / reproducible research runs
+codex app-server style runtime -> live dashboard sessions, approvals, steering, event streams
+```
+
+---
+
+# 3. Repository strategy
+
+Use a monorepo with a forked runtime submodule or subtree.
+
+Recommended structure:
+
+```text
+autoresearch-lab/
+  apps/
+    dashboard-section/
+      src/
+      tests/
+
+  packages/
+    core/
+      src/
+      tests/
+    cli/
+      src/
+      tests/
+    schemas/
+      json/
+      generated/
+    ui/
+      src/
+      tests/
+    runtime-adapters/
+      src/
+      tests/
+    evidence/
+      src/
+      tests/
+    research-graph/
+      src/
+      tests/
+    prompt-registry/
+      src/
+      tests/
+    tool-forge/
+      src/
+      tests/
+    domain-packs/
+      code/
+      ml/
+      quant/
+      security/
+      business/
+      rl/
+      simulation/
+
+  runtime/
+    arl-codex/
+      # fork of openai/codex
+      # Rust workspace
+      # maintained with upstream remote
+
+  python/
+    autoresearch_utils/
+    runners/
+    verifiers/
+    reports/
+    tests/
+
+  native/
+    pathguard/
+    processguard/
+    hashguard/
+
+  schemas/
+    objective.schema.json
+    run-manifest.schema.json
+    event.schema.json
+    claim.schema.json
+    evidence.schema.json
+    permission-manifest.schema.json
+    hypothesis.schema.json
+    experiment-plan.schema.json
+    runtime-plan.schema.json
+    codex-runtime-plan.schema.json
+    tool-definition.schema.json
+    prompt-template.schema.json
+    domain-pack.schema.json
+    verifier-result.schema.json
+
+  docs/
+    product-contract.md
+    architecture.md
+    codex-fork-strategy.md
+    runtime-environment.md
+    security-model.md
+    evidence-model.md
+    verification-model.md
+    domain-packs.md
+    dashboard-integration.md
+    release-process.md
+
+  examples/
+    objectives/
+    runs/
+    reports/
+```
+
+Because Codex itself is Rust, the full product inevitably becomes:
+
+```text
+TypeScript:
+  app core, CLI wrapper, dashboard, schemas, adapters
+
+Rust:
+  forked Codex runtime
+
+Python:
+  experiment utilities, report tools, ML/quant/security domain tooling, validators
+
+C++:
+  native path/process/sandbox safety helpers where useful
+```
+
+Earlier you wanted TypeScript, C++, and Python. That still works for the app. But if you fork Codex, **Rust becomes unavoidable** because the runtime you are patching is Rust.
+
+---
+
+# 4. Runtime strategy
+
+## 4.1 Runtime modes
+
+Autoresearch should support four runtime modes:
+
+```text
+dry_run
+external_codex_cli
+forked_codex_exec
+forked_codex_app_server
+```
+
+### `dry_run`
+
+Used for tests, UI samples, schema validation, and safe offline demos.
+
+```text
+- No Codex execution
+- No shell execution
+- No network
+- Generates sample run folder
+- Validates evidence/claim/report flow
+```
+
+### `external_codex_cli`
+
+Calls the installed official Codex binary.
+
+```text
+- Fastest MVP
+- Useful before fork is stable
+- Also useful as fallback compatibility
+- Captures JSONL/stdout/stderr
+- Writes Autoresearch run ledger
+```
+
+### `forked_codex_exec`
+
+Calls your forked runtime binary:
+
+```bash
+arl-codex exec --arl-run-id <run_id> --arl-events <events.jsonl> ...
+```
+
+This becomes the default batch research mode.
+
+### `forked_codex_app_server`
+
+Runs your forked app-server:
+
+```bash
+arl-codex app-server --listen stdio://
+```
+
+This becomes the default live dashboard mode.
+
+OpenAI’s app-server docs define thread, turn, and item as the core primitives: a thread is a conversation, a turn is a user request plus the agent work that follows, and an item is a unit such as a user message, agent message, command run, file change, or tool call. ([OpenAI Developers][4]) Autoresearch should map these into:
+
+```text
+Codex thread -> Autoresearch run/session
+Codex turn   -> Autoresearch agent task / experiment step
+Codex item   -> Autoresearch event/artifact/evidence candidate
+```
+
+---
+
+# 5. Fork strategy for Codex
+
+## 5.1 Fork layout
+
+Use remotes like:
+
+```bash
+git remote add upstream https://github.com/openai/codex
+git remote add origin <your-fork>
+```
+
+Branches:
+
+```text
+upstream/main
+  pristine OpenAI upstream tracking branch
+
+arl/main
+  stable Autoresearch fork branch
+
+arl/runtime-core
+  runtime patches
+
+arl/app-server
+  app-server protocol patches
+
+arl/evidence-hooks
+  evidence/event instrumentation patches
+
+arl/windows
+  Windows-specific sandbox/runtime patches
+
+arl/release
+  release branch
+```
+
+Do not edit upstream directly.
+
+Maintain a patch queue:
+
+```text
+runtime/patches/
+  0001-rename-binary-to-arl-codex.patch
+  0002-add-arl-run-id-to-runtime-context.patch
+  0003-add-arl-event-sink.patch
+  0004-add-arl-permission-profile.patch
+  0005-add-evidence-hook-events.patch
+```
+
+## 5.2 Forking rules
+
+```text
+- Preserve Apache-2.0 license.
+- Preserve required notices.
+- Rename the binary to avoid confusion with official Codex.
+- Document exactly which upstream commit is used.
+- Never silently modify auth behavior.
+- Never leak tokens into run logs.
+- Never default to danger-full-access or --yolo.
+- Treat WebSocket app-server mode as experimental unless explicitly hardened.
+- Generate versioned protocol schemas from the forked runtime.
+```
+
+OpenAI’s CLI docs explicitly label `--dangerously-bypass-approvals-and-sandbox` / `--yolo` as running every command without approvals or sandboxing and say it should only be used inside an externally hardened environment. ([OpenAI Developers][5]) In Autoresearch, that flag should be forbidden by default.
+
+## 5.3 Upstream sync process
+
+Every upstream update must go through:
+
+```text
+1. Fetch upstream.
+2. Create sync branch.
+3. Rebase/merge arl patches.
+4. Run Codex upstream tests.
+5. Run Autoresearch runtime tests.
+6. Run sandbox regression tests.
+7. Run event schema compatibility tests.
+8. Run dashboard protocol compatibility tests.
+9. Produce migration notes.
+10. Promote only after passing gates.
+```
+
+No automatic upstream update should become default without test approval.
+
+---
+
+# 6. Runtime environment replication
+
+If you fork Codex, you need to replicate its runtime environment as your own.
+
+## 6.1 Binary/runtime distribution
+
+Produce:
+
+```text
+arl-codex
+arl-codex.exe
+arl
+autoresearch
+```
+
+Suggested command split:
+
+```bash
+autoresearch run objective.yaml
+autoresearch dashboard
+autoresearch doctor
+autoresearch validate objective.yaml
+
+arl-codex
+arl-codex exec
+arl-codex app-server
+arl-codex mcp-server
+arl-codex sandbox
+```
+
+`autoresearch` is the product CLI.
+
+`arl-codex` is the forked agent runtime.
+
+## 6.2 Config directories
+
+Do not pollute official Codex config by default.
+
+Use:
+
+```text
+~/.autoresearch/
+  config.toml
+  runtime/
+  auth/
+  logs/
+  cache/
+
+project/
+  .autoresearch/
+    config.toml
+    requirements.toml
+    policies/
+    prompts/
+    tools/
+    domain-packs/
+
+project/
+  .runs/
+    autoresearch/
+      {run_id}/
+```
+
+If you need to interoperate with official Codex auth, do it explicitly and document it. Do not silently read or copy credentials.
+
+## 6.3 Environment variables
+
+Suggested:
+
+```text
+ARL_HOME
+ARL_RUN_ID
+ARL_RUN_ROOT
+ARL_WORKSPACE_ROOT
+ARL_CODEX_HOME
+ARL_RUNTIME_MODE
+ARL_DISABLE_NETWORK
+ARL_POLICY_FILE
+ARL_EVENT_SINK
+ARL_ARTIFACT_ROOT
+ARL_MAX_COST_USD
+ARL_MAX_MINUTES
+ARL_TRACE_LEVEL
+```
+
+## 6.4 Runtime reproducibility
+
+Every run must record:
+
+```text
+- Autoresearch version
+- arl-codex version
+- upstream Codex commit
+- Autoresearch fork commit
+- model/provider
+- sandbox policy
+- approval policy
+- OS/platform
+- shell
+- environment whitelist
+- objective hash
+- prompt hash
+- schema versions
+- domain pack versions
+- tool versions
+```
+
+---
+
+# 7. Core data model
+
+## 7.1 Objective
+
+```yaml
+id: code-bugfix-parser-windows-paths
+title: Fix Windows path parser bug
+goal: Diagnose and fix the failing Windows path parser test.
+domain: code
+risk_level: low
+created_at: 2026-05-07T00:00:00.000Z
+success_metrics:
+  - id: targeted-test-pass
+    description: Targeted parser test passes.
+    measurement: pytest exit code
+    target: exit_code == 0
+budgets:
+  max_minutes: 30
+  max_agent_runs: 1
+  max_tool_calls: 80
+  max_estimated_cost_usd: 5
+permissions:
+  filesystem:
+    read_roots:
+      - ./
+    write_roots:
+      - ./.runs/autoresearch
+    forbidden_roots:
+      - ~/.ssh
+      - ~/.aws
+  network:
+    mode: none
+    allowlist: []
+  commands:
+    allow:
+      - node
+      - npm
+      - python
+      - pytest
+    deny:
+      - rm -rf
+      - format
+      - del /s /q
+  secrets:
+    mode: none
+    allowed_names: []
+required_outputs:
+  - hypotheses.json
+  - experiment_plan.json
+  - claims.json
+  - evidence.json
+  - report.md
+forbidden_actions:
+  - place live trades
+  - modify files outside workspace
+forbidden_claims:
+  - guaranteed profit
+  - fully proven without tests
+```
+
+## 7.2 Run folder
+
+```text
+.runs/
+  autoresearch/
+    20260507-153000-code-bugfix-parser-windows-paths/
+      objective.yaml
+      manifest.json
+      compiled_prompt.md
+      runtime_plan.json
+      events.jsonl
+      codex_events.jsonl
+      hypotheses.json
+      experiment_plan.json
+      claims.json
+      evidence.json
+      artifacts/
+      workspace/
+      logs/
+        stdout.log
+        stderr.log
+        runtime.log
+      diffs/
+        final.patch
+      reports/
+        report.md
+        report.html
+```
+
+## 7.3 Research graph
+
+Graph entities:
+
+```text
+Objective
+Hypothesis
+ExperimentPlan
+Run
+RuntimeSession
+AgentRole
+ToolCall
+CommandRun
+Artifact
+Metric
+Evidence
+Claim
+Review
+VerificationRun
+Report
+```
+
+Graph edges:
+
+```text
+objective -> hypothesis
+hypothesis -> experiment
+experiment -> run
+run -> artifact
+run -> evidence
+evidence -> claim
+claim -> review
+claim -> verification
+verification -> report
+tool -> artifact
+command -> evidence
+```
+
+---
+
+# 8. Evidence model
+
+Evidence types:
+
+```text
+source
+command_output
+test_result
+metric
+artifact
+log
+diff
+codex_event
+review
+replication
+unknown_marker
+failure_marker
+```
+
+Claim statuses:
+
+```text
+supported
+partially_supported
+contradicted
+not_tested
+unknown
+```
+
+Evidence strength:
+
+```text
+strong
+moderate
+weak
+negative
+unknown
+```
+
+Report sections:
+
+```text
+Objective
+Summary
+Hypotheses
+Experiments
+Commands/tools used
+Artifacts
+Metrics
+Claims
+Supported claims
+Partially supported claims
+Contradicted claims
+Unknowns
+Failures
+Limitations
+Replication status
+Next experiments
+```
+
+The final report should never imply certainty where the evidence is weak.
+
+---
+
+# 9. Permission and sandbox model
+
+Codex already has sandbox and approval concepts. OpenAI’s security docs describe combinations including read-only, workspace-write, untrusted-command approval, and dangerous full access; they also state that dangerous full access disables sandbox/approvals and is not recommended. ([OpenAI Developers][6])
+
+Autoresearch should add a higher-level policy compiler:
+
+```text
+Autoresearch PermissionManifest
+        |
+        v
+Policy compiler
+        |
+        +--> arl-codex sandbox policy
+        +--> arl-codex approval policy
+        +--> execpolicy/rules
+        +--> OS path guard
+        +--> network allowlist
+        +--> dashboard approval queue
+```
+
+Default policies:
+
+```text
+network: none
+filesystem writes: run workspace only
+secrets: none
+shell: allowlist
+package install: requires approval
+long-running commands: requires approval
+external writes: blocked
+danger-full-access: blocked
+--yolo: blocked
+```
+
+## Sandbox modes
+
+```text
+read_only
+workspace_write
+workspace_write_no_network
+workspace_write_allowlist_network
+external_hardened
+blocked
+```
+
+Do not expose `danger_full_access` as a normal UI option. It can exist only as an explicitly dangerous developer mode.
+
+---
+
+# 10. Agent model
+
+The system should not start with an unrestricted swarm.
+
+Start with a single Codex agent runtime. Then add typed roles.
+
+## Roles
+
+```text
+Principal Investigator
+Hypothesis Generator
+Experiment Planner
+Builder
+Verifier
+Adversarial Reviewer
+Toolsmith
+Evidence Librarian
+Domain Specialist
+```
+
+## Rule
+
+Agents do not just chat. They produce typed artifacts.
+
+Examples:
+
+```text
+hypotheses.json
+experiment_plan.json
+implementation_plan.md
+tool_request.json
+test_results.xml
+metrics.json
+claims.json
+evidence.json
+review.md
+verifier_report.json
+```
+
+## Multi-agent orchestration
+
+Later, each agent role can be a separate Codex thread/turn/session.
+
+Use the app-server model for live multi-agent workflows:
+
+```text
+one Autoresearch run
+  -> multiple Codex threads
+  -> multiple turns
+  -> shared research graph
+  -> evidence kernel
+  -> verifier
+```
+
+---
+
+# 11. Prompt compiler and prompt registry
+
+Prompt compiler input:
+
+```text
+ObjectiveContract
+DomainPack
+PermissionManifest
+EvidenceRules
+Role
+Run history
+Available tools
+Budget
+```
+
+Prompt compiler output:
+
+```text
+compiled_prompt.md
+prompt_metadata.json
+prompt_hash
+expected_output_schema
+```
+
+Prompt registry fields:
+
+```text
+prompt_id
+role
+version
+template
+variables
+hash
+model
+runtime_version
+eval_score
+created_at
+changed_by
+```
+
+No silent prompt drift.
+
+Every run records:
+
+```text
+prompt template version
+compiled prompt hash
+runtime instructions hash
+domain pack prompt hash
+```
+
+---
+
+# 12. Tool Forge
+
+Agents may create tools, but tools must be quarantined first.
+
+Tool lifecycle:
+
+```text
+proposed
+quarantined
+tested
+verified
+promoted
+deprecated
+blocked
+```
+
+A tool must include:
+
+```text
+tool_id
+name
+description
+entrypoint
+input_schema
+output_schema
+permissions
+tests
+docs
+sample_run
+risk_level
+owner
+version
+```
+
+Promotion requirements:
+
+```text
+- passes tests
+- has schema
+- has docs
+- has permission manifest
+- has sample evidence
+- reviewed by verifier
+- does not require unrestricted network/secrets by default
+```
+
+Tool Forge should eventually create:
+
+```text
+Python tools
+TypeScript tools
+C++ native helpers
+MCP servers
+domain-specific evaluators
+report generators
+dataset validators
+backtest validators
+simulation runners
+```
+
+---
+
+# 13. Dashboard product spec
+
+The UI is a new section inside your existing dashboard app.
+
+## Main routes
+
+```text
+/autoresearch
+/autoresearch/objectives
+/autoresearch/runs
+/autoresearch/runs/:runId
+/autoresearch/evidence
+/autoresearch/claims
+/autoresearch/hypotheses
+/autoresearch/experiments
+/autoresearch/artifacts
+/autoresearch/agents
+/autoresearch/tools
+/autoresearch/prompts
+/autoresearch/domain-packs
+/autoresearch/settings
+```
+
+## Overview page
+
+Shows:
+
+```text
+- current runtime mode
+- active runs
+- recent runs
+- evidence health
+- unresolved unknowns
+- failed experiments
+- cost/time budgets
+- runtime version
+- forked Codex upstream commit
+```
+
+## Run detail page
+
+Shows:
+
+```text
+- run timeline
+- objective
+- hypotheses
+- experiments
+- live agent events
+- command stream
+- approvals
+- artifacts
+- diffs
+- claims
+- evidence links
+- verifier status
+- final report
+```
+
+## Evidence page
+
+Shows:
+
+```text
+- claims without evidence
+- orphan evidence
+- contradicted claims
+- weak evidence
+- unknowns
+- replication coverage
+```
+
+## Approval queue
+
+Shows:
+
+```text
+- requested command
+- reason
+- policy triggered
+- run context
+- expected outputs
+- risk level
+- approve once
+- deny
+- require safer alternative
+```
+
+## Runtime page
+
+Shows:
+
+```text
+- arl-codex version
+- upstream Codex commit
+- app-server status
+- sandbox status
+- Windows sandbox status
+- config path
+- event stream status
+- protocol schema version
+```
+
+## Domain packs page
+
+Shows:
+
+```text
+- code pack
+- ML pack
+- quant pack
+- security pack
+- business pack
+- RL pack
+- simulation pack
+```
+
+---
+
+# 14. CLI product spec
+
+Main commands:
+
+```bash
+autoresearch doctor
+autoresearch validate objective.yaml
+autoresearch run objective.yaml
+autoresearch run --dry-run objective.yaml
+autoresearch run --runtime external-codex objective.yaml
+autoresearch run --runtime forked-codex objective.yaml
+autoresearch dashboard
+autoresearch report <run_id>
+autoresearch evidence check <run_id>
+autoresearch verify <run_id>
+autoresearch compare <run_a> <run_b>
+autoresearch prompts list
+autoresearch tools list
+autoresearch domain-packs list
+autoresearch codex doctor
+autoresearch codex sync-upstream
+```
+
+Runtime commands:
+
+```bash
+arl-codex
+arl-codex exec
+arl-codex app-server
+arl-codex mcp-server
+arl-codex sandbox
+arl-codex arl-doctor
+arl-codex arl-schema
+```
+
+---
+
+# 15. Full build stages
+
+## Stage 0 — Product contract and architecture lock
+
+Goal:
+
+```text
+Define what this product is before coding too much.
+```
+
+Deliverables:
+
+```text
+docs/product-contract.md
+docs/non-goals.md
+docs/architecture.md
+docs/codex-native-architecture.md
+docs/codex-fork-strategy.md
+docs/security-model.md
+docs/evidence-model.md
+docs/runtime-environment.md
+schemas/
+examples/objectives/
+```
+
+Acceptance criteria:
+
+```text
+- Product contract exists.
+- Non-goals explicitly reject live trading and unsafe automation.
+- Codex fork strategy is documented.
+- Evidence model is documented.
+- Runtime adapter interface is defined.
+```
+
+Tests:
+
+```text
+- Schema validation tests.
+- Example objective validation.
+- Evidence health unit tests.
+```
+
+---
+
+## Stage 1 — Full Codex repo analysis
+
+Goal:
+
+```text
+Understand Codex before patching it.
+```
+
+Deliverables:
+
+```text
+.reference/openai-codex/
+docs/reference-analysis/codex-cli-full-repo-analysis.md
+docs/reference-analysis/codex-to-autoresearch-map.md
+docs/reference-analysis/codex-risk-notes.md
+docs/reference-analysis/codex-analysis-files-reviewed.md
+```
+
+Must analyze:
+
+```text
+- Rust workspace
+- CLI command routing
+- exec mode
+- app-server
+- protocol crates
+- sandbox crates
+- approval system
+- config schema
+- hooks
+- MCP server/client
+- TUI
+- Windows sandbox
+- tests
+- release process
+```
+
+Acceptance criteria:
+
+```text
+- Upstream commit SHA is recorded.
+- Stable vs experimental surfaces are identified.
+- Patch points are identified.
+- “Do not patch yet” risks are documented.
+```
+
+---
+
+## Stage 2 — Foundation app without real Codex execution
+
+Goal:
+
+```text
+Build the Autoresearch data model first.
+```
+
+Deliverables:
+
+```text
+TypeScript core
+JSON schemas
+CLI dry-run
+dashboard shell
+Python utilities
+C++ pathguard
+example run folder
+```
+
+Acceptance criteria:
+
+```text
+- Dry-run creates complete run folder.
+- Evidence/claim summary works.
+- Dashboard can render sample runs.
+- Pathguard detects path escapes.
+- No real Codex or shell execution happens.
+```
+
+Tests:
+
+```text
+- Objective schema tests
+- Event JSONL tests
+- Run folder tests
+- Evidence health tests
+- UI smoke tests
+- Python utility tests
+- C++ pathguard tests
+```
+
+---
+
+## Stage 3 — External Codex CLI adapter
+
+Goal:
+
+```text
+Use stock Codex CLI as a learning bridge.
+```
+
+Implementation:
+
+```text
+ExternalCodexCliAdapter
+  -> locates codex
+  -> checks version
+  -> compiles prompt
+  -> creates run workspace
+  -> calls codex exec --json
+  -> captures stdout JSONL
+  -> captures stderr
+  -> writes codex_events.jsonl
+  -> maps Codex events to Autoresearch events
+  -> writes final report draft
+```
+
+Default command shape:
+
+```bash
+codex exec \
+  --json \
+  --sandbox workspace-write \
+  --ask-for-approval never \
+  --cd <run-workspace> \
+  --output-last-message <run-root>/artifacts/final-message.md \
+  "<compiled prompt>"
+```
+
+Use `read-only` mode for non-mutating research.
+
+Do not use:
+
+```text
+--yolo
+--dangerously-bypass-approvals-and-sandbox
+danger-full-access by default
+```
+
+Acceptance criteria:
+
+```text
+- Can run one code objective using installed Codex.
+- Captures JSONL events.
+- Captures final message.
+- Writes run ledger.
+- Handles Codex not installed gracefully.
+- Handles nonzero exit codes.
+- Does not run outside workspace.
+```
+
+Tests:
+
+```text
+- Adapter unit tests with fake codex binary.
+- JSONL parser tests.
+- Timeout tests.
+- Failure tests.
+- Forbidden flag tests.
+```
+
+---
+
+## Stage 4 — Fork Codex runtime
+
+Goal:
+
+```text
+Create arl-codex as a controlled fork.
+```
+
+Deliverables:
+
+```text
+runtime/arl-codex/
+docs/codex-fork-strategy.md
+docs/runtime-patch-map.md
+arl-codex binary
+arl-codex.exe on Windows
+fork CI
+upstream sync script
+```
+
+Initial patches:
+
+```text
+- Rename binary/product identity to arl-codex.
+- Add ARL runtime metadata.
+- Add ARL_RUN_ID support.
+- Add ARL_EVENT_SINK support.
+- Add ARL_WORKSPACE_ROOT support.
+- Add ARL_ARTIFACT_ROOT support.
+- Add Autoresearch client name for app-server.
+- Add ARL-safe defaults.
+- Block yolo/danger-full-access unless explicit dev override.
+```
+
+Acceptance criteria:
+
+```text
+- Fork builds on Windows.
+- Fork builds on Linux.
+- Fork builds on macOS if available.
+- Upstream tests still pass or known failures are documented.
+- arl-codex exec works.
+- arl-codex app-server starts.
+- Version command prints upstream commit and ARL fork commit.
+```
+
+Tests:
+
+```text
+- Rust unit tests.
+- Integration tests for exec.
+- Integration tests for app-server startup.
+- Sandbox policy tests.
+- Forbidden flag tests.
+- Windows path tests.
+```
+
+---
+
+## Stage 5 — Forked Codex exec adapter
+
+Goal:
+
+```text
+Make arl-codex exec the default batch runtime.
+```
+
+Implementation:
+
+```text
+ForkedCodexExecAdapter
+  -> creates run workspace
+  -> compiles objective prompt
+  -> writes runtime plan
+  -> invokes arl-codex exec
+  -> streams events into ledger
+  -> captures final message
+  -> captures diffs/artifacts
+  -> generates claims/evidence candidates
+```
+
+Acceptance criteria:
+
+```text
+- One complete run can execute through arl-codex.
+- Run ledger is complete.
+- Prompt hash is recorded.
+- Runtime version is recorded.
+- Artifacts are captured.
+- Failures are explicit.
+```
+
+Tests:
+
+```text
+- Fake model/runtime tests where possible.
+- Golden fixture run tests.
+- Event mapping tests.
+- Resume/retry tests.
+- Timeout/cancel tests.
+```
+
+---
+
+## Stage 6 — App-server dashboard integration
+
+Goal:
+
+```text
+Use arl-codex app-server for live dashboard sessions.
+```
+
+Codex App Server’s lifecycle requires an initialize handshake, then thread creation/resume/fork, then turn/start and streaming notifications. ([OpenAI Developers][4]) The dashboard integration should follow that model.
+
+Implementation:
+
+```text
+AppServerRuntimeAdapter
+  -> starts arl-codex app-server over stdio
+  -> initialize
+  -> initialized
+  -> thread/start
+  -> turn/start
+  -> stream notifications
+  -> map notifications to dashboard timeline
+  -> route approvals
+  -> persist all events
+```
+
+Acceptance criteria:
+
+```text
+- Dashboard can start a live run.
+- Dashboard sees streamed events.
+- Approval requests appear in UI.
+- User can approve/deny through UI.
+- Finished turn writes report artifacts.
+- Session can be resumed or read.
+```
+
+Tests:
+
+```text
+- JSON-RPC protocol tests.
+- Stdio transport tests.
+- Fake app-server tests.
+- Approval queue tests.
+- Event ordering tests.
+- Dashboard live-stream tests.
+```
+
+---
+
+## Stage 7 — Permission compiler and sandbox hardening
+
+Goal:
+
+```text
+Make Autoresearch permission manifests real.
+```
+
+Components:
+
+```text
+PermissionManifest
+PolicyCompiler
+CommandAllowDeny
+NetworkAllowlist
+SecretPolicy
+ApprovalPolicy
+PathGuard
+ProcessGuard
+RuntimeSandboxMapper
+```
+
+Maps to:
+
+```text
+arl-codex sandbox mode
+arl-codex approval policy
+execpolicy/rules
+OS sandbox support
+dashboard approvals
+```
+
+Acceptance criteria:
+
+```text
+- Network is off by default.
+- Writes outside workspace are blocked.
+- Dangerous flags are blocked.
+- Secrets are not logged.
+- Package installs require approval.
+- Long-running commands require approval.
+- Policy violations are recorded as evidence/events.
+```
+
+Tests:
+
+```text
+- Path traversal tests.
+- Forbidden command tests.
+- Network denial tests.
+- Secret redaction tests.
+- Approval escalation tests.
+- Sandbox regression tests.
+```
+
+---
+
+## Stage 8 — Evidence kernel v1
+
+Goal:
+
+```text
+Convert runtime activity into evidence-linked claims.
+```
+
+Implementation:
+
+```text
+EvidenceKernel
+ClaimRegistry
+EvidenceHealthSummary
+ClaimEvidenceLinker
+ReportBuilder
+```
+
+Every claim must be one of:
+
+```text
+supported
+partially_supported
+contradicted
+not_tested
+unknown
+```
+
+Acceptance criteria:
+
+```text
+- Supported claims require evidence.
+- Unknown claims remain visible.
+- Contradicted claims make the run invalid.
+- Orphan evidence is detected.
+- Claims without evidence are flagged.
+- Final report separates confidence levels.
+```
+
+Tests:
+
+```text
+- Claim/evidence linking tests.
+- Evidence strength tests.
+- Contradiction tests.
+- Report rendering tests.
+- Unknown visibility tests.
+```
+
+---
+
+## Stage 9 — Hypothesis and experiment loop
+
+Goal:
+
+```text
+Force research method before implementation.
+```
+
+Run flow becomes:
+
+```text
+Objective
+-> hypotheses.json
+-> experiment_plan.json
+-> approval/checkpoint
+-> execution
+-> artifacts
+-> evidence
+-> claims
+-> report
+```
+
+Acceptance criteria:
+
+```text
+- Agent must propose hypotheses before running.
+- Agent must define expected evidence.
+- Agent must list success/failure criteria.
+- Agent must update hypothesis status after results.
+```
+
+Tests:
+
+```text
+- Missing hypotheses blocks execution.
+- Missing experiment plan blocks execution.
+- Expected evidence mismatch is flagged.
+- Failed experiments are not hidden.
+```
+
+---
+
+## Stage 10 — Verifier and replication layer
+
+Goal:
+
+```text
+Make the system harder to fool.
+```
+
+Verifier runs separately from builder.
+
+Verifier responsibilities:
+
+```text
+- Rerun tests in clean workspace.
+- Check artifact hashes.
+- Check changed files.
+- Check metric scripts.
+- Check evidence links.
+- Detect unsupported claims.
+- Detect benchmark modification.
+- Produce verifier report.
+```
+
+Acceptance criteria:
+
+```text
+- Agent cannot silently modify verifier.
+- Verifier has separate permission context.
+- Unsupported claims are downgraded.
+- Failed replication is visible.
+```
+
+Tests:
+
+```text
+- Tampered benchmark detection.
+- Missing artifact detection.
+- Hash mismatch detection.
+- Unsupported claim downgrade.
+- Clean workspace rerun.
+```
+
+---
+
+## Stage 11 — Multi-agent lab
+
+Goal:
+
+```text
+Add multiple Codex-powered roles without losing traceability.
+```
+
+Initial roles:
+
+```text
+Planner
+Builder
+Verifier
+Reviewer
+Evidence Librarian
+```
+
+Architecture:
+
+```text
+one Autoresearch run
+  -> multiple agent sessions
+  -> typed artifacts only
+  -> shared research graph
+  -> evidence kernel arbitrates final report
+```
+
+Acceptance criteria:
+
+```text
+- Multiple agents can work one objective.
+- Each agent’s outputs are typed.
+- Cross-agent disagreements are recorded.
+- Reviewer cannot overwrite evidence.
+- Verifier has separate permissions.
+```
+
+Tests:
+
+```text
+- Multi-agent fixture tests.
+- Conflict resolution tests.
+- Reviewer downgrade tests.
+- Agent timeout tests.
+- Partial failure tests.
+```
+
+---
+
+## Stage 12 — Prompt registry and evals
+
+Goal:
+
+```text
+Make prompt changes measurable.
+```
+
+Components:
+
+```text
+PromptRegistry
+PromptCompiler
+PromptVersioning
+EvalHarness
+GoldenObjectives
+RegressionSuite
+```
+
+Metrics:
+
+```text
+task_success
+evidence_completeness
+unsupported_claim_rate
+cost
+runtime
+tool_call_count
+human_intervention_count
+regression_rate
+```
+
+Acceptance criteria:
+
+```text
+- Every run records prompt hashes.
+- Prompt changes run against evals.
+- Regression dashboard exists.
+- Bad prompt versions can be rolled back.
+```
+
+Tests:
+
+```text
+- Prompt hash stability tests.
+- Golden objective eval tests.
+- Regression comparison tests.
+```
+
+---
+
+## Stage 13 — Tool Forge
+
+Goal:
+
+```text
+Let agents create reusable tools safely.
+```
+
+Tool lifecycle:
+
+```text
+proposed -> quarantined -> tested -> verified -> promoted
+```
+
+Acceptance criteria:
+
+```text
+- New tools cannot run globally by default.
+- Tools require schemas.
+- Tools require tests.
+- Tools require permission manifests.
+- Promotion requires verifier approval.
+```
+
+Tests:
+
+```text
+- Quarantine tests.
+- Tool schema validation.
+- Tool promotion tests.
+- Malicious tool rejection fixtures.
+```
+
+---
+
+## Stage 14 — Domain packs
+
+Goal:
+
+```text
+Expand from code research into specialized work.
+```
+
+Recommended order:
+
+```text
+1. Code pack
+2. ML pack
+3. Quant pack
+4. Security pack
+5. Business research pack
+6. RL pack
+7. Simulation / Isaac / Omniverse pack
+```
+
+### Code pack
+
+```text
+- Bug fix experiments
+- Test generation
+- Refactor comparisons
+- Benchmark runs
+- Static analysis
+```
+
+### ML pack
+
+```text
+- Dataset validation
+- Baselines
+- Training/eval plans
+- Metric reports
+- Experiment comparison
+```
+
+### Quant pack
+
+```text
+- Historical backtests only
+- Walk-forward validation
+- Robustness tests
+- No live broker integration
+- No guaranteed-profit claims
+```
+
+### Security pack
+
+```text
+- Authorized/local-only analysis
+- Static analysis
+- Detection engineering
+- Lab exploit reproduction only
+- No unauthorized targets
+```
+
+### Simulation pack
+
+```text
+- Isaac Sim
+- Omniverse
+- OpenUSD scenarios
+- Physical AI experiments
+- Metrics/videos/logs as evidence
+```
+
+This is where the earlier Embodied Evidence Lab idea fits: as a high-end simulation domain pack inside Autoresearch Lab.
+
+---
+
+## Stage 15 — Full dashboard mission control
+
+Goal:
+
+```text
+Make the UI the operating surface for research agents.
+```
+
+Features:
+
+```text
+- Live run timeline
+- Agent activity
+- Hypothesis board
+- Experiment board
+- Evidence graph
+- Claim table
+- Artifact browser
+- Approval queue
+- Runtime inspector
+- Prompt registry
+- Tool forge
+- Domain pack manager
+- Verifier dashboard
+- Run comparison
+- Report publisher
+```
+
+Acceptance criteria:
+
+```text
+- User can start a run from UI.
+- User can monitor live events.
+- User can approve/deny actions.
+- User can inspect evidence for every claim.
+- User can compare runs.
+- User can export report bundle.
+```
+
+Tests:
+
+```text
+- UI route tests.
+- Live stream tests.
+- Approval interaction tests.
+- Evidence graph tests.
+- Report export tests.
+```
+
+---
+
+## Stage 16 — Reproducibility bundles
+
+Goal:
+
+```text
+Make runs portable and auditable.
+```
+
+Bundle contents:
+
+```text
+objective.yaml
+manifest.json
+runtime_plan.json
+compiled_prompt.md
+events.jsonl
+codex_events.jsonl
+claims.json
+evidence.json
+artifacts/
+diffs/
+logs/
+verifier_report.json
+report.md
+checksums.txt
+environment.json
+```
+
+Commands:
+
+```bash
+autoresearch bundle create <run_id>
+autoresearch bundle verify <bundle>
+autoresearch bundle replay <bundle>
+```
+
+Acceptance criteria:
+
+```text
+- Bundle verifies hashes.
+- Bundle explains what cannot be replayed.
+- Bundle includes runtime versions.
+- Bundle includes unknowns/failures.
+```
+
+---
+
+## Stage 17 — Release and distribution
+
+Goal:
+
+```text
+Ship a usable product.
+```
+
+Distribution artifacts:
+
+```text
+- npm package for TypeScript CLI
+- arl-codex runtime binaries
+- dashboard package/module
+- Python utilities package
+- C++ native helper binaries
+- installer script
+- update checker
+```
+
+Channels:
+
+```text
+dev
+alpha
+beta
+stable
+```
+
+Release gates:
+
+```text
+- Schema tests pass.
+- TypeScript tests pass.
+- Python tests pass.
+- C++ tests pass.
+- Rust runtime tests pass.
+- Sandbox regression tests pass.
+- Windows tests pass.
+- Evidence report fixtures pass.
+- No forbidden flags default.
+- License notices included.
+```
+
+---
+
+# 16. End-state product
+
+At completion, the user experience should look like this.
+
+## CLI
+
+```bash
+autoresearch run objectives/fix-parser.yaml
+```
+
+Output:
+
+```text
+Created run:
+.runs/autoresearch/20260507-153000-fix-parser
+
+Runtime:
+arl-codex 0.x.x
+Upstream Codex commit: abc123
+Sandbox: workspace_write_no_network
+Approval policy: untrusted
+
+Evidence health:
+needs_review
+
+Report:
+.runs/autoresearch/20260507-153000-fix-parser/reports/report.md
+```
+
+## Dashboard
+
+The dashboard shows:
+
+```text
+Run active
+Planner completed hypotheses
+Builder running targeted tests
+Verifier waiting
+1 approval requested
+3 claims created
+2 supported
+1 unknown
+Evidence health: needs_review
+```
+
+## Final report
+
+```text
+Supported:
+- The targeted parser test passes after the patch.
+  Evidence: pytest output, exit code 0, artifact hash.
+
+Partially supported:
+- The patch is unlikely to affect POSIX paths.
+  Evidence: existing POSIX tests passed.
+  Limitation: no new POSIX edge-case tests added.
+
+Unknown:
+- UNC network path behavior was not tested.
+
+Failed:
+- Full integration suite could not run because dependency X was unavailable.
+```
+
+That is the standard.
+
+---
+
+# 17. What the next Prompt 1 should actually build
+
+Now that the product spec is corrected, Prompt 1 should not immediately patch Codex. It should do this:
+
+```text
+Prompt 1:
+  - Clone/analyze full OpenAI Codex repo.
+  - Document runtime architecture.
+  - Create Autoresearch product contracts.
+  - Create schema system.
+  - Create dry-run adapter.
+  - Create dashboard shell.
+  - Create fork strategy docs.
+  - Create runtime adapter interfaces.
+  - Create example runs.
+  - Create tests.
+```
+
+Prompt 2:
+
+```text
+- ExternalCodexCliAdapter using stock codex exec.
+```
+
+Prompt 3:
+
+```text
+- Fork Codex into runtime/arl-codex.
+- Build it.
+- Rename binary.
+- Add ARL metadata.
+- Add safe defaults.
+```
+
+Prompt 4:
+
+```text
+- ForkedCodexExecAdapter.
+```
+
+Prompt 5:
+
+```text
+- Forked AppServerRuntimeAdapter for dashboard live event streaming.
+```
+
+Prompt 6:
+
+```text
+- Permission compiler and sandbox hardening.
+```
+
+Then evidence, verifier, multi-agent, tool forge, and domain packs.
+
+---
+
+# 18. Direct answer
+
+Your instinct is right.
+
+For the final product, **fork Codex CLI and patch it**.
+
+But do it in a staged way:
+
+```text
+Do not start by hacking Codex internals blindly.
+Do not rely forever on the installed codex binary.
+Do not copy traderbot architecture as the base.
+```
+
+The correct path is:
+
+```text
+Autoresearch product model first.
+External Codex wrapper second.
+Forked Codex runtime third.
+Deep dashboard/app-server integration fourth.
+Evidence/verifier/multi-agent/domain packs after that.
+```
+
+That gives you both speed and control.
+
+The end-state should be:
+
+```text
+Autoresearch Lab owns the research OS.
+arl-codex owns the agent runtime.
+The dashboard owns human supervision.
+The evidence kernel owns truth.
+```
+
+[1]: https://github.com/openai/codex "GitHub - openai/codex: Lightweight coding agent that runs in your terminal · GitHub"
+[2]: https://developers.openai.com/codex/cli "CLI – Codex | OpenAI Developers"
+[3]: https://developers.openai.com/codex/noninteractive "Non-interactive mode – Codex | OpenAI Developers"
+[4]: https://developers.openai.com/codex/app-server "App Server – Codex | OpenAI Developers"
+[5]: https://developers.openai.com/codex/cli/reference "Command line options – Codex CLI | OpenAI Developers"
+[6]: https://developers.openai.com/codex/agent-approvals-security "Agent approvals & security – Codex | OpenAI Developers"
+
+
+Yes — if the long-term product is serious, **do not depend on the user’s globally installed Codex CLI as the permanent runtime**.
+
+The best architecture is:
+
+```text
+Phase 1 bootstrap:
+Autoresearch wraps upstream codex exec/app-server as an external child process.
+
+Final product:
+Autoresearch ships its own pinned, audited, Codex-derived runtime fork:
+  arl-codexd        long-running app-server-style runtime
+  arl-codex-exec    headless one-shot runner
+  arl               Autoresearch CLI/control plane
+```
+
+That gives you control over the runtime environment, event schema, sandbox policy, run folders, evidence hooks, dashboard streaming, and future multi-agent behavior.
+
+I would **not** reimplement Codex from scratch. Fork/patch narrowly, keep it upstream-mergeable, and build Autoresearch around it as the research/evidence layer.
+
+Your original product idea was an auditable sandbox where Codex agents turn objectives into hypotheses, experiments, tools, and evidence, with every claim backed by a run, artifact, metric, source, test, or explicit unknown.  The prior local discovery also confirmed that your installed Codex supports `codex.cmd exec`, JSONL events, sandbox selection, working directory selection, output schemas, and final-message output, which makes Codex the correct runtime substrate rather than UI automation. 
+
+OpenAI’s current Codex repo describes Codex CLI as a local coding agent and shows the repo is Apache-2.0 licensed, which makes a downstream fork legally plausible if you preserve license/notice obligations. ([GitHub][1]) Codex’s own docs also say `codex exec` is meant for scripted/CI-style non-interactive runs, with explicit sandbox and approval settings, JSONL event output, output schemas, and final-message files. ([OpenAI Developers][2]) For the richer product, Codex App Server matters even more: OpenAI describes it as the reusable Codex harness exposed through a client-friendly bidirectional JSON-RPC protocol, with thread/turn/item primitives, approvals, streamed events, and clients commonly launching a pinned platform-specific App Server binary. ([OpenAI][3])
+
+So the new canonical direction should be:
+
+> **Autoresearch Lab is a Codex-derived research operating system. Codex core/app-server provide the agent runtime. Autoresearch adds objectives, hypotheses, experiments, evidence, verification, domain packs, and the dashboard.**
+
+---
+
+# Autoresearch Lab — Full Product Build Spec
+
+## 1. Final architecture decision
+
+### Do not rely forever on global `codex`
+
+Using the globally installed `codex` binary is fine for **bootstrap**, but bad for the final product.
+
+Problems with global Codex dependency:
+
+```text
+- User may have a different version than Autoresearch expects.
+- Event schemas may change.
+- Config may leak from ~/.codex or user profiles.
+- MCP servers may be enabled unexpectedly.
+- Auth behavior may be inconsistent.
+- Sandbox and approval defaults may change.
+- Reproducibility is weaker.
+- Dashboard integration is limited unless using app-server.
+- You cannot add first-class evidence hooks inside the runtime.
+```
+
+### Do not rewrite Codex from scratch
+
+Rewriting Codex would waste months and probably create a weaker runtime.
+
+Codex already has:
+
+```text
+- Agent loop
+- Model/provider integration
+- Tool execution
+- Sandbox/approval model
+- TUI/app-server concepts
+- JSONL event streaming
+- MCP support
+- Config system
+- Auth flows
+- Session/thread persistence
+- Cross-platform runtime work
+```
+
+OpenAI’s docs describe Codex security as two cooperating layers: sandbox mode controls what commands can technically do, while approval policy controls when Codex must ask before acting. Locally, Codex defaults to network-off behavior and uses an OS-enforced sandbox around the workspace. ([OpenAI Developers][4])
+
+### Correct final choice
+
+Use a **managed downstream fork**.
+
+```text
+Upstream:
+  openai/codex
+
+Downstream fork:
+  autoresearch-lab/arl-codex
+
+Autoresearch product:
+  arl CLI
+  arl dashboard
+  arl orchestrator
+  arl evidence kernel
+  arl verifier
+  arl-codexd runtime
+```
+
+The fork should stay as close to upstream as possible.
+
+Patch only what Autoresearch needs:
+
+```text
+- Runtime event export
+- Run ID propagation
+- Objective contract injection
+- Evidence/artifact hooks
+- Policy enforcement hooks
+- Dashboard/app-server extensions
+- ARL-specific config isolation
+- Dangerous-mode blocking
+- Deterministic run folders
+- Typed report/evidence output
+```
+
+Do **not** fork in a messy way.
+
+The fork should be maintained like this:
+
+```text
+openai/codex main
+  -> arl/vendor/openai-codex mirror
+      -> arl/codex-runtime branch
+          -> small patch stack
+          -> arl-codexd binary
+          -> arl-codex-exec binary
+```
+
+---
+
+## 2. Product thesis
+
+Autoresearch Lab is a local-first, evidence-first, Codex-derived research runtime.
+
+It turns:
+
+```text
+"I want to investigate/build/test this objective"
+```
+
+into:
+
+```text
+objective contract
+hypotheses
+experiment plans
+sandboxed Codex runs
+artifacts
+metrics
+logs
+evidence-linked claims
+verification runs
+final report
+```
+
+The core loop:
+
+```text
+Objective
+-> Research Contract
+-> Hypotheses
+-> Experiment Plans
+-> Runtime Runs
+-> Artifacts + Metrics + Logs
+-> Claims + Evidence
+-> Verification + Critique + Replication
+-> Final Evidence Report
+-> Optional Tool/Prompt Improvement
+```
+
+The core rule:
+
+```text
+No claim without evidence.
+No experiment without logs.
+No tool without permissions.
+No report without reproducibility.
+```
+
+This product is not a chat UI around agents.
+
+It is closer to:
+
+```text
+Codex App Server
++ GitHub Actions
++ lab notebook
++ experiment tracker
++ evidence graph
++ reproducibility ledger
++ dashboard
+```
+
+---
+
+## 3. Product layers
+
+The final system has six major layers.
+
+```text
+Layer 1: Codex-derived runtime
+Layer 2: Autoresearch runtime environment
+Layer 3: Research orchestration layer
+Layer 4: Evidence and verification layer
+Layer 5: Dashboard/UI layer
+Layer 6: Domain packs
+```
+
+### Layer 1 — Codex-derived runtime
+
+Own fork of Codex.
+
+Main binaries:
+
+```text
+arl-codexd
+  Long-running app-server-style runtime.
+
+arl-codex-exec
+  Headless one-shot runner.
+
+arl-codex-sandbox
+  Sandbox helper / policy tester.
+
+arl-codex-debug
+  Runtime diagnostics.
+```
+
+Primary interface:
+
+```text
+JSON-RPC over JSONL stdio
+```
+
+Secondary interface:
+
+```text
+JSONL one-shot exec stream
+```
+
+Codex App Server is the correct long-term interface because it exposes the harness as a stable, client-friendly protocol and supports rich streamed events, approvals, and thread/turn/item primitives. OpenAI’s own architecture post says clients often bundle or fetch a pinned platform-specific App Server binary, which directly supports your idea of shipping an Autoresearch-controlled runtime instead of relying on global `codex`. ([OpenAI][3])
+
+### Layer 2 — Autoresearch runtime environment
+
+This is the part you correctly identified as needing replication/ownership.
+
+Autoresearch must not casually use the user’s normal Codex home.
+
+Create isolated runtime homes:
+
+```text
+.arl/
+  runtime/
+    codex/
+      versions/
+        openai-0.129.0/
+        arl-0.1.0/
+      active.json
+
+  homes/
+    default/
+      config.toml
+      auth-policy.json
+      mcp.disabled.json
+      rules/
+      skills/
+      logs/
+
+  runs/
+    {run_id}/
+      objective.yaml
+      manifest.json
+      workspace/
+      events.jsonl
+      codex-events.jsonl
+      appserver-events.jsonl
+      artifacts/
+      evidence/
+      claims.json
+      report.md
+```
+
+Runtime environment variables:
+
+```text
+ARL_HOME
+ARL_RUN_ID
+ARL_OBJECTIVE_PATH
+ARL_WORKSPACE_ROOT
+ARL_RUN_ROOT
+ARL_CODEX_HOME
+ARL_RUNTIME_PROFILE
+ARL_SANDBOX_PROFILE
+ARL_NETWORK_MODE
+ARL_APPROVAL_POLICY
+```
+
+Codex docs mention controlled automation options such as `--ignore-user-config`, `--ignore-rules`, and `$CODEX_HOME/config.toml`, and also warn that auth files contain sensitive tokens. Autoresearch should therefore generate isolated per-run/per-profile config and avoid copying user auth files unless explicitly authorized. ([OpenAI Developers][2])
+
+### Layer 3 — Research orchestration
+
+Responsible for:
+
+```text
+- Loading objective contracts
+- Compiling prompts
+- Assigning roles
+- Creating Codex threads/turns
+- Managing run budgets
+- Managing approvals
+- Coordinating multiple agents
+- Managing retries
+- Capturing outputs
+- Updating research graph
+```
+
+### Layer 4 — Evidence and verification
+
+Responsible for:
+
+```text
+- Claim registry
+- Evidence registry
+- Artifact hashing
+- Test result capture
+- Metrics capture
+- Replication runs
+- Verifier runs
+- Contradiction tracking
+- Unknown tracking
+- Final report generation
+```
+
+### Layer 5 — Dashboard
+
+Nested dashboard section inside your existing dashboard app.
+
+Routes:
+
+```text
+/autoresearch
+/autoresearch/objectives
+/autoresearch/runs
+/autoresearch/run/:id
+/autoresearch/evidence
+/autoresearch/claims
+/autoresearch/artifacts
+/autoresearch/agents
+/autoresearch/prompts
+/autoresearch/tools
+/autoresearch/domains
+/autoresearch/settings
+```
+
+### Layer 6 — Domain packs
+
+Initial domain packs:
+
+```text
+code-pack
+ml-pack
+quant-pack
+security-pack
+business-pack
+rl-pack
+simulation-pack
+```
+
+The simulation pack later absorbs the Embodied Evidence Lab / Isaac Sim / Omniverse direction from the earlier conversation. 
+
+---
+
+# 4. Runtime mode decision
+
+Autoresearch should support three runtime modes, but only one should become the default.
+
+## Mode A — External Codex CLI wrapper
+
+```text
+arl -> user-installed codex exec/app-server
+```
+
+Use only for bootstrap.
+
+Pros:
+
+```text
+- Fastest to build
+- Validates product concept
+- No fork maintenance yet
+- Uses existing Codex auth
+```
+
+Cons:
+
+```text
+- Not reproducible enough
+- Harder to control config
+- Harder to guarantee event schema
+- Harder to patch evidence hooks
+- User environment can leak in
+```
+
+Use in:
+
+```text
+Prototype only
+```
+
+## Mode B — Bundled pinned upstream Codex binary
+
+```text
+arl -> bundled upstream codex binary
+```
+
+This is a good intermediate stage.
+
+Pros:
+
+```text
+- Reproducible
+- No source patching yet
+- Version pinned
+- Can isolate config
+- Easier support/debugging
+```
+
+Cons:
+
+```text
+- Still cannot add deep evidence hooks
+- Still limited to public app-server/exec protocol
+```
+
+Use in:
+
+```text
+Private alpha
+```
+
+## Mode C — Forked/patched Codex-derived runtime
+
+```text
+arl -> arl-codexd / arl-codex-exec
+```
+
+This is the final product mode.
+
+Pros:
+
+```text
+- Full runtime ownership
+- Stable internal event schema
+- Evidence hooks can be native
+- Dashboard protocol can be ARL-specific
+- Stronger sandbox policy control
+- Better multi-agent coordination
+- Better reproducibility
+```
+
+Cons:
+
+```text
+- Rust becomes unavoidable
+- Upstream merge burden
+- Security patch burden
+- More tests required
+```
+
+Use in:
+
+```text
+Serious product
+```
+
+Final decision:
+
+```text
+Bootstrap with Mode A.
+Stabilize with Mode B.
+Ship serious product with Mode C.
+```
+
+---
+
+# 5. Important stack correction
+
+Earlier you said to use:
+
+```text
+TypeScript
+C++
+Python
+```
+
+That remains valid for much of Autoresearch.
+
+But if you fork Codex, **Rust becomes mandatory** because Codex’s maintained CLI/runtime is Rust-based. OpenAI’s current Codex Rust README says the Rust implementation is now the maintained Codex CLI/default experience and supports configuration, MCP client behavior, and experimental MCP server behavior. ([GitHub][5])
+
+Updated stack:
+
+```text
+Rust:
+  Forked Codex runtime, app-server, sandbox hooks, runtime policy hooks.
+
+TypeScript:
+  Dashboard, API client, schemas, orchestration control plane, UI state, CLI wrapper if desired.
+
+Python:
+  Experiment utilities, metrics, reports, ML/quant/domain scripts, verifier utilities.
+
+C++:
+  Native pathguard, Windows-specific helpers, optional high-performance sandbox/path validation helpers.
+
+SQLite:
+  Local metadata store.
+
+JSONL:
+  Append-only event ledger.
+
+Filesystem:
+  Artifact store and reproducibility bundles.
+```
+
+---
+
+# 6. Final monorepo structure
+
+Recommended repo:
+
+```text
+autoresearch-lab/
+  README.md
+  LICENSE
+  NOTICE
+  SECURITY.md
+
+  docs/
+    product-contract.md
+    architecture.md
+    codex-fork-strategy.md
+    runtime-environment.md
+    security-model.md
+    evidence-model.md
+    run-folder-spec.md
+    dashboard-spec.md
+    domain-pack-spec.md
+    verifier-spec.md
+    tool-forge-spec.md
+    release-plan.md
+
+  upstream/
+    openai-codex/
+      # clean mirror or submodule of upstream openai/codex
+      # never casually edit here
+
+  runtime/
+    arl-codex/
+      # downstream fork / patch branch
+      # mostly Codex source with ARL-specific patches
+      codex-rs/
+      codex-cli/
+      sdk/
+      patches/
+      ARL_PATCHES.md
+
+  apps/
+    dashboard/
+      # existing dashboard app integration or portable dashboard module
+
+    desktop/
+      # optional future desktop shell
+
+  packages/
+    core/
+      src/
+        objective/
+        schemas/
+        run-ledger/
+        evidence/
+        research-graph/
+        runtime-adapters/
+        permissions/
+        reports/
+
+    cli/
+      src/
+        arl.ts
+
+    appserver-client/
+      src/
+        jsonrpc-client.ts
+        arl-codexd-client.ts
+        event-mapper.ts
+
+    ui-autoresearch/
+      src/
+        routes/
+        components/
+        state/
+        sample-data/
+
+  services/
+    orchestrator/
+      src/
+        objective-loader.ts
+        prompt-compiler.ts
+        run-manager.ts
+        agent-manager.ts
+        approval-manager.ts
+        verifier-manager.ts
+
+  python/
+    autoresearch_utils/
+      event_tools.py
+      report_tools.py
+      metrics_tools.py
+      verifier_tools.py
+      domain_tools.py
+
+    domain_packs/
+      ml/
+      quant/
+      security/
+      rl/
+      simulation/
+
+  native/
+    pathguard/
+      CMakeLists.txt
+      src/
+
+  schemas/
+    objective.schema.json
+    run-manifest.schema.json
+    event.schema.json
+    codex-event.schema.json
+    claim.schema.json
+    evidence.schema.json
+    hypothesis.schema.json
+    experiment-plan.schema.json
+    permission-manifest.schema.json
+    tool-definition.schema.json
+    prompt-template.schema.json
+    verifier-report.schema.json
+    domain-pack.schema.json
+
+  examples/
+    objectives/
+    runs/
+    reports/
+    domain-packs/
+
+  tests/
+    fixtures/
+    golden-runs/
+    integration/
+    security/
+    replay/
+```
+
+---
+
+# 7. Codex fork strategy
+
+## 7.1 Upstream tracking
+
+Maintain two remotes:
+
+```text
+origin      autoresearch fork
+upstream    openai/codex
+```
+
+Branches:
+
+```text
+upstream-main
+  Mirrors openai/codex main.
+
+arl-runtime-main
+  Your patched runtime.
+
+arl-runtime-release/{version}
+  Pinned release branches.
+
+arl-patches/*
+  Small topic branches.
+```
+
+Patch discipline:
+
+```text
+- Keep patches small.
+- Avoid broad rewrites.
+- Prefer feature gates.
+- Prefer new ARL crates/modules over invasive edits.
+- Preserve upstream APIs where possible.
+- Document every patch in ARL_PATCHES.md.
+- Rebase/merge upstream on a schedule.
+```
+
+Required patch categories:
+
+```text
+1. Branding / binary names
+2. Runtime home isolation
+3. ARL run ID propagation
+4. ARL objective contract loading
+5. ARL event envelope export
+6. ARL app-server extension methods
+7. ARL permission policy hooks
+8. ARL evidence/artifact hooks
+9. ARL dangerous-mode blocking
+10. ARL dashboard streaming metadata
+```
+
+Do **not** patch these unless absolutely necessary:
+
+```text
+- Model/provider request internals
+- Auth internals
+- Core reasoning loop
+- Existing sandbox implementation internals
+- Existing app-server protocol primitives
+```
+
+The goal is not to mutate Codex into a different thing. The goal is to expose Codex as a controllable research runtime.
+
+---
+
+# 8. Runtime environment specification
+
+## 8.1 `ARL_HOME`
+
+Autoresearch owns:
+
+```text
+.arl/
+```
+
+Do not use `~/.codex` directly during controlled runs.
+
+Directory:
+
+```text
+.arl/
+  config/
+    autoresearch.toml
+    runtime-profiles/
+      default.toml
+      offline-code.toml
+      ml-local.toml
+      quant-readonly.toml
+      security-lab.toml
+
+  codex-home/
+    profiles/
+      default/
+        config.toml
+        requirements.toml
+        rules/
+        skills/
+        mcp.json
+        auth-link.json
+
+  runs/
+    {run_id}/
+
+  cache/
+    codex-binaries/
+    model-catalog/
+    schemas/
+
+  logs/
+    arl.log
+    runtime.log
+```
+
+## 8.2 Auth model
+
+Do not store secrets casually.
+
+Supported auth modes:
+
+```text
+external-user-codex-auth
+  Uses existing Codex login only with explicit user approval.
+
+api-key-env
+  Reads CODEX_API_KEY or OPENAI_API_KEY from environment.
+
+managed-secret-reference
+  Future encrypted local secret reference.
+
+disabled
+  Dry-run only.
+```
+
+Policy:
+
+```text
+- Never copy ~/.codex/auth.json automatically.
+- Never commit auth files.
+- Never include auth files in run bundles.
+- Redact auth env vars from logs.
+- Auth mode appears in manifest, but secret values never appear.
+```
+
+## 8.3 Config model
+
+Autoresearch generates Codex-compatible config per runtime profile.
+
+Example:
+
+```toml
+model = "gpt-5.3-codex"
+sandbox_mode = "workspace-write"
+approval_policy = "never"
+
+[features]
+mcp = false
+
+[tools]
+web_search = false
+```
+
+Autoresearch config owns higher-level policy:
+
+```yaml
+runtime_profile: offline-code
+sandbox:
+  mode: workspace-write
+  network: none
+  danger_full_access: blocked
+mcp:
+  enabled: false
+approvals:
+  mode: never
+  require_for:
+    - package_install
+    - external_network
+    - write_outside_workspace
+    - sandbox_escalation
+```
+
+## 8.4 Runtime processes
+
+For one-shot jobs:
+
+```text
+arl-codex-exec
+```
+
+For dashboard and multi-agent:
+
+```text
+arl-codexd
+```
+
+Process model:
+
+```text
+Autoresearch Orchestrator
+  -> starts one arl-codexd per run workspace
+  -> speaks JSON-RPC over stdio
+  -> creates one thread per agent role
+  -> submits turns
+  -> receives item/turn/thread events
+  -> maps events into ARL event ledger
+```
+
+Codex app-server supports JSON-RPC-like messages over JSONL stdio by default and an experimental WebSocket transport. ([OpenAI Developers][6]) Use stdio first. Avoid WebSocket until the dashboard backend is stable.
+
+---
+
+# 9. Core data model
+
+## 9.1 Objective Contract
+
+```yaml
+id: code-bugfix-parser-windows-paths
+title: Fix Windows path parser bug
+goal: Diagnose and fix the failing Windows path parser test.
+domain: code
+risk_level: low
+created_at: 2026-05-07T00:00:00.000Z
+version: 0.1.0
+
+runtime:
+  mode: arl-codexd
+  codex_runtime: arl-fork
+  sandbox: workspace-write
+  network: none
+  approval_policy: never
+
+success_metrics:
+  - id: targeted-test-pass
+    description: Targeted parser test passes.
+    measurement: pytest exit code
+    target: exit_code == 0
+
+budgets:
+  max_minutes: 30
+  max_agent_turns: 8
+  max_tool_calls: 80
+  max_estimated_cost_usd: 5
+
+permissions:
+  filesystem:
+    read_roots:
+      - ./workspace
+    write_roots:
+      - ./.arl/runs/{run_id}/workspace
+    forbidden_roots:
+      - ~/.ssh
+      - ~/.aws
+      - ~/.codex
+  network:
+    mode: none
+    allowlist: []
+  commands:
+    allow:
+      - node
+      - npm
+      - python
+      - pytest
+      - git
+    deny:
+      - rm -rf
+      - format
+      - del /s /q
+      - powershell Invoke-WebRequest
+  secrets:
+    mode: none
+    allowed_names: []
+
+required_outputs:
+  - hypotheses.json
+  - experiment_plan.json
+  - claims.json
+  - evidence.json
+  - report.md
+
+forbidden_actions:
+  - place live trades
+  - modify files outside workspace
+  - use danger-full-access
+
+forbidden_claims:
+  - guaranteed profit
+  - fully proven without tests
+
+metadata: {}
+```
+
+## 9.2 Run Manifest
+
+```json
+{
+  "run_id": "20260507-120000-code-bugfix-parser-windows-paths",
+  "objective_id": "code-bugfix-parser-windows-paths",
+  "status": "running",
+  "created_at": "2026-05-07T12:00:00.000Z",
+  "updated_at": "2026-05-07T12:01:00.000Z",
+  "runtime": {
+    "kind": "arl-codexd",
+    "codex_source": "arl-fork",
+    "codex_upstream_commit": "...",
+    "arl_patchset": "0.1.0",
+    "app_server_protocol_version": "..."
+  },
+  "workspace_root": ".arl/runs/.../workspace",
+  "run_root": ".arl/runs/...",
+  "schema_version": "0.1.0",
+  "budgets": {},
+  "system": {},
+  "summary": {}
+}
+```
+
+## 9.3 Research Graph
+
+Graph nodes:
+
+```text
+Objective
+ResearchContract
+AgentRole
+Thread
+Turn
+Hypothesis
+ExperimentPlan
+Execution
+Command
+Artifact
+Metric
+Evidence
+Claim
+Review
+VerificationRun
+Report
+Tool
+PromptTemplate
+DomainPack
+```
+
+Edges:
+
+```text
+objective_has_contract
+contract_spawns_agent
+agent_owns_thread
+thread_has_turn
+turn_proposes_hypothesis
+hypothesis_tested_by_experiment
+experiment_runs_execution
+execution_creates_artifact
+artifact_supports_evidence
+evidence_supports_claim
+claim_reviewed_by_review
+claim_verified_by_verification_run
+tool_created_by_execution
+tool_used_by_execution
+prompt_used_by_agent
+```
+
+## 9.4 Claim
+
+```json
+{
+  "claim_id": "claim_001",
+  "run_id": "run_001",
+  "text": "The patch fixes the failing parser test.",
+  "status": "supported",
+  "evidence_ids": ["evidence_001"],
+  "limitations": ["Only targeted parser tests were run."],
+  "created_at": "2026-05-07T12:10:00.000Z",
+  "created_by": "verifier"
+}
+```
+
+Claim statuses:
+
+```text
+supported
+partially_supported
+contradicted
+not_tested
+unknown
+```
+
+## 9.5 Evidence
+
+```json
+{
+  "evidence_id": "evidence_001",
+  "run_id": "run_001",
+  "type": "test_result",
+  "summary": "pytest tests/test_parser.py exited 0",
+  "uri": "artifacts/test-results/parser.xml",
+  "hash": "sha256:...",
+  "created_at": "2026-05-07T12:09:00.000Z",
+  "producer": "arl-codexd",
+  "strength": "strong"
+}
+```
+
+Evidence types:
+
+```text
+source
+command_output
+test_result
+metric
+artifact
+log
+replication
+review
+codex_event
+codex_item
+codex_final_message
+unknown_marker
+```
+
+---
+
+# 10. End-to-end run lifecycle
+
+## 10.1 User starts an objective
+
+```bash
+arl run objectives/code-bugfix.yaml
+```
+
+Or from dashboard:
+
+```text
+Autoresearch -> New Objective -> Run
+```
+
+## 10.2 Orchestrator validates objective
+
+Checks:
+
+```text
+- Schema valid
+- Domain allowed
+- Budget valid
+- Permission manifest valid
+- Runtime profile exists
+- Required outputs known
+- Forbidden actions understood
+```
+
+## 10.3 Workspace is provisioned
+
+```text
+.arl/runs/{run_id}/
+  objective.yaml
+  manifest.json
+  workspace/
+  artifacts/
+  logs/
+  events.jsonl
+  codex-events.jsonl
+  claims.json
+  evidence.json
+  report.md
+```
+
+Workspace methods:
+
+```text
+- Copy source
+- Git worktree
+- Temp checkout
+- Empty project
+- Domain-provided workspace
+```
+
+## 10.4 Runtime environment is created
+
+```text
+ARL_CODEX_HOME=.arl/codex-home/profiles/{profile}
+ARL_RUN_ID={run_id}
+ARL_WORKSPACE_ROOT=.arl/runs/{run_id}/workspace
+```
+
+Generate:
+
+```text
+config.toml
+requirements.toml
+rules
+skills
+disabled-mcp manifest
+```
+
+## 10.5 `arl-codexd` starts
+
+```text
+arl-codexd --listen stdio:// --arl-run-root .arl/runs/{run_id}
+```
+
+Autoresearch opens a JSON-RPC stdio channel.
+
+## 10.6 Orchestrator creates agents
+
+Initial roles:
+
+```text
+Principal Investigator
+Planner
+Builder
+Verifier
+Reviewer
+Evidence Librarian
+```
+
+Each role gets:
+
+```text
+- role prompt
+- objective context
+- allowed tools
+- budget
+- output schema
+- forbidden claims/actions
+```
+
+## 10.7 Agent turns execute
+
+Codex emits events:
+
+```text
+thread.started
+turn.started
+item.started
+item.completed
+turn.completed
+error
+```
+
+Codex’s non-interactive JSONL output already exposes events like `thread.started`, `turn.started`, `item.*`, `turn.completed`, and `error`; item types include agent messages, reasoning, command executions, file changes, MCP tool calls, web searches, and plan updates. ([OpenAI Developers][2])
+
+Autoresearch maps these to:
+
+```text
+runtime.thread_started
+runtime.turn_started
+command.started
+command.completed
+artifact.created
+claim.created
+evidence.created
+runtime.turn_completed
+```
+
+## 10.8 Evidence kernel runs continuously
+
+Every claim is checked:
+
+```text
+Does this claim cite evidence?
+Is the evidence artifact present?
+Is the artifact hash valid?
+Was the command actually run?
+Did the test result pass?
+Was this verified independently?
+```
+
+Unsupported claims are downgraded:
+
+```text
+supported -> partially_supported
+partially_supported -> not_tested
+unsupported assertion -> unknown
+contradicted assertion -> contradicted
+```
+
+## 10.9 Verifier runs separately
+
+The verifier must not share the same authority as the builder.
+
+Verifier checks:
+
+```text
+- clean checkout
+- re-run tests
+- compare patches
+- validate claims
+- detect missing evidence
+- detect benchmark/rubric edits
+- produce verifier_report.json
+```
+
+## 10.10 Final report is generated
+
+Final report sections:
+
+```text
+Objective
+Runtime
+Agents
+Hypotheses
+Experiments
+Artifacts
+Claims
+Evidence
+Verification
+Failures
+Unknowns
+Limitations
+Reproduction steps
+Next runs
+```
+
+The report must be evidence-linked.
+
+---
+
+# 11. Product modules
+
+## 11.1 Objective Contract
+
+Purpose:
+
+```text
+Turn loose user intent into a constrained executable research contract.
+```
+
+Responsibilities:
+
+```text
+- Validate goal
+- Validate domain
+- Validate budgets
+- Validate permissions
+- Validate success metrics
+- Validate forbidden actions
+- Validate required outputs
+```
+
+## 11.2 Prompt Compiler
+
+Purpose:
+
+```text
+Generate role-specific prompts from objective contracts.
+```
+
+Inputs:
+
+```text
+objective.yaml
+role template
+domain pack
+runtime policy
+historical lessons
+```
+
+Outputs:
+
+```text
+compiled_prompt.md
+prompt_hash
+prompt_metadata.json
+```
+
+Rules:
+
+```text
+- Prompt versions are immutable.
+- Prompt changes are tracked.
+- Prompt performance is evaluated.
+- No silent prompt drift.
+```
+
+## 11.3 Runtime Manager
+
+Purpose:
+
+```text
+Own arl-codexd / arl-codex-exec lifecycle.
+```
+
+Responsibilities:
+
+```text
+- Select runtime version
+- Start runtime process
+- Pass isolated env
+- Manage stdio JSON-RPC
+- Restart safely
+- Capture stdout/stderr
+- Kill runaway runs
+- Enforce budgets
+```
+
+## 11.4 Sandbox Manager
+
+Purpose:
+
+```text
+Keep agent execution inside allowed boundaries.
+```
+
+Responsibilities:
+
+```text
+- Workspace isolation
+- Path validation
+- Network policy
+- Command policy
+- Approval policy
+- Secret policy
+- Package install policy
+```
+
+Autoresearch should align with Codex sandbox concepts but add its own higher-level policy manifest. Codex CLI also has MCP client/server functionality and MCP config commands, so Autoresearch must disable or tightly gate MCP until Tool Forge permissions are mature. ([GitHub][5])
+
+## 11.5 Event Ledger
+
+Append-only JSONL.
+
+Rules:
+
+```text
+- Never rewrite historical events.
+- Every event has run_id.
+- Every event has sequence.
+- Every event has timestamp.
+- Every event has producer.
+- Raw Codex events are preserved.
+- Mapped Autoresearch events are separate.
+```
+
+Files:
+
+```text
+events.jsonl
+codex-events.jsonl
+appserver-events.jsonl
+approval-events.jsonl
+verification-events.jsonl
+```
+
+## 11.6 Artifact Store
+
+Stores:
+
+```text
+- patches
+- diffs
+- reports
+- logs
+- screenshots
+- metrics
+- model outputs
+- generated tools
+- test results
+- benchmark results
+- notebooks
+- simulation outputs
+```
+
+Every artifact gets:
+
+```text
+artifact_id
+path
+hash
+producer
+created_at
+source_event_id
+metadata
+```
+
+## 11.7 Evidence Kernel
+
+The heart of the product.
+
+Responsibilities:
+
+```text
+- Register evidence
+- Link evidence to claims
+- Compute evidence health
+- Detect orphan evidence
+- Detect claims without evidence
+- Detect contradicted claims
+- Preserve unknowns
+```
+
+Evidence health labels:
+
+```text
+healthy
+needs_review
+weak
+invalid
+```
+
+## 11.8 Verifier
+
+Purpose:
+
+```text
+Independently check claims.
+```
+
+Verifier types:
+
+```text
+static verifier
+test verifier
+metric verifier
+replication verifier
+source verifier
+security verifier
+domain verifier
+```
+
+## 11.9 Research Graph
+
+Purpose:
+
+```text
+Make research state queryable and replayable.
+```
+
+Storage:
+
+```text
+SQLite for graph metadata
+Filesystem for artifacts
+JSONL for immutable event history
+```
+
+## 11.10 Tool Forge
+
+Purpose:
+
+```text
+Let agents create reusable tools safely.
+```
+
+Tool lifecycle:
+
+```text
+proposed
+quarantined
+tested
+verified
+promoted
+deprecated
+blocked
+```
+
+Promotion requires:
+
+```text
+- input schema
+- output schema
+- permission manifest
+- tests
+- docs
+- sample run
+- verifier approval
+```
+
+## 11.11 Dashboard
+
+Purpose:
+
+```text
+Mission control for research runs.
+```
+
+Core views:
+
+```text
+Overview
+Objectives
+Runs
+Run Detail
+Agents
+Threads/Turns
+Hypotheses
+Experiments
+Evidence
+Claims
+Artifacts
+Approvals
+Verifier
+Tool Forge
+Prompt Registry
+Domain Packs
+Settings
+```
+
+## 11.12 TUI
+
+Not first, but later.
+
+Use Ratatui/Crossterm style because Codex’s TUI direction uses that type of terminal UX. Prior local inspection found Codex’s TUI uses Ratatui/Crossterm. 
+
+But build the dashboard first because v1 is a nested dashboard section.
+
+---
+
+# 12. Build phases from start to full completion
+
+## Phase 0 — Codex fork audit and product contract
+
+Goal:
+
+```text
+Understand upstream Codex and define Autoresearch boundaries.
+```
+
+Deliverables:
+
+```text
+docs/codex-full-repo-analysis.md
+docs/codex-fork-strategy.md
+docs/product-contract.md
+docs/non-goals.md
+docs/security-model.md
+docs/evidence-model.md
+docs/runtime-environment.md
+```
+
+Tasks:
+
+```text
+- Clone openai/codex.
+- Record commit hash.
+- Analyze codex-rs/core.
+- Analyze codex-rs/exec.
+- Analyze codex-rs/app-server.
+- Analyze codex-rs/protocol.
+- Analyze codex-rs/sandboxing.
+- Analyze codex-rs/execpolicy.
+- Analyze codex-rs/mcp.
+- Analyze codex-rs/tui.
+- Analyze config/auth/session persistence.
+- Decide exact patch points.
+```
+
+Acceptance criteria:
+
+```text
+- Upstream commit pinned.
+- Patch strategy documented.
+- Product contract complete.
+- Non-goals explicit.
+- Dangerous modes blocked in spec.
+```
+
+Tests:
+
+```text
+- None required except repo inspection scripts.
+```
+
+---
+
+## Phase 1 — Foundation schemas and dry-run Autoresearch app
+
+Goal:
+
+```text
+Build the Autoresearch layer without running Codex yet.
+```
+
+Deliverables:
+
+```text
+schemas/
+packages/core/
+packages/cli/
+packages/ui-autoresearch/
+python/autoresearch_utils/
+native/pathguard/
+examples/runs/dry-run.example/
+```
+
+Build:
+
+```text
+- Objective schema
+- Run manifest schema
+- Event schema
+- Claim/evidence schema
+- Hypothesis schema
+- Experiment schema
+- Permission manifest
+- Runtime profile schema
+- Dry-run adapter
+- Dashboard shell
+- CLI dry-run
+- Python utilities
+- C++ pathguard
+```
+
+Acceptance criteria:
+
+```text
+- arl run --dry-run objective.yaml creates a complete run folder.
+- Dashboard shows sample objectives/runs/evidence.
+- Evidence health computation works.
+- No Codex execution happens.
+```
+
+Tests:
+
+```text
+- Schema validation tests
+- Dry-run CLI tests
+- Evidence health tests
+- UI smoke tests
+- Python utility tests
+- C++ pathguard tests
+```
+
+---
+
+## Phase 2 — External Codex adapter bootstrap
+
+Goal:
+
+```text
+Prove the run lifecycle using stock Codex as a child process.
+```
+
+Runtime mode:
+
+```text
+external-codex
+```
+
+Use:
+
+```bash
+codex exec --json --sandbox workspace-write --cd <workspace> --output-schema <schema> --output-last-message <path> -
+```
+
+Build:
+
+```text
+- ExternalCodexExecAdapter
+- JSONL parser
+- event mapper
+- final-message capture
+- stdout/stderr capture
+- exit code capture
+- artifact diff capture
+- budget enforcement
+```
+
+Acceptance criteria:
+
+```text
+- One objective can run through stock Codex.
+- Codex JSONL events are mapped to Autoresearch events.
+- Final report is captured.
+- Run folder is complete.
+- Unsupported claims remain visible.
+```
+
+Tests:
+
+```text
+- Mock Codex JSONL stream test
+- Real Codex smoke test optional/manual
+- Event mapping tests
+- Timeout tests
+- failed process tests
+- no-network test profile
+```
+
+---
+
+## Phase 3 — Bundled pinned Codex runtime
+
+Goal:
+
+```text
+Stop relying on global Codex version.
+```
+
+Runtime mode:
+
+```text
+bundled-upstream-codex
+```
+
+Build:
+
+```text
+- Runtime version manager
+- Binary discovery
+- Binary checksum validation
+- Platform selection
+- Isolated CODEX_HOME
+- Generated config.toml
+- Disabled MCP by default
+- Runtime doctor command
+```
+
+Acceptance criteria:
+
+```text
+- arl uses bundled Codex binary.
+- arl doctor shows exact runtime version/hash.
+- User global Codex config does not affect controlled runs.
+- MCP remains disabled unless explicitly enabled.
+```
+
+Tests:
+
+```text
+- binary checksum tests
+- config isolation tests
+- runtime profile tests
+- disabled MCP tests
+```
+
+---
+
+## Phase 4 — Forked Codex runtime branch
+
+Goal:
+
+```text
+Create arl-codex fork with minimal patches.
+```
+
+Build:
+
+```text
+runtime/arl-codex/
+  arl-codexd
+  arl-codex-exec
+  ARL_PATCHES.md
+```
+
+Patch set v0:
+
+```text
+- Rename binaries.
+- Add ARL runtime metadata.
+- Add ARL_RUN_ID propagation.
+- Add ARL run-root flag.
+- Add ARL event envelope.
+- Add ARL config home isolation.
+- Block danger-full-access by default.
+- Add app-server method: arl.runtime.info.
+- Add app-server method: arl.run.attach.
+```
+
+Acceptance criteria:
+
+```text
+- arl-codexd builds.
+- arl-codex-exec builds.
+- Upstream tests still pass or failures are documented.
+- ARL-specific runtime info method works.
+- Dangerous bypass flags are blocked by ARL policy.
+```
+
+Tests:
+
+```text
+- Rust unit tests
+- app-server protocol tests
+- ARL metadata tests
+- binary invocation tests
+- dangerous flag rejection tests
+```
+
+---
+
+## Phase 5 — App-server integration
+
+Goal:
+
+```text
+Use arl-codexd as the primary runtime instead of one-shot exec.
+```
+
+Build:
+
+```text
+packages/appserver-client/
+services/orchestrator/
+```
+
+Features:
+
+```text
+- Start arl-codexd as child process.
+- Speak JSON-RPC over stdio.
+- Initialize runtime.
+- Create thread.
+- Submit turn.
+- Receive item events.
+- Handle approval requests.
+- Stream events to dashboard.
+- Persist raw and mapped events.
+```
+
+Acceptance criteria:
+
+```text
+- Dashboard can watch a live run.
+- Agent turns stream into UI.
+- Commands/file changes appear as event items.
+- Approval requests appear in approval queue.
+- Run can be cancelled.
+```
+
+Tests:
+
+```text
+- mocked app-server client tests
+- fixture JSON-RPC transcript tests
+- reconnect tests
+- cancellation tests
+- approval lifecycle tests
+```
+
+---
+
+## Phase 6 — Single-agent research loop
+
+Goal:
+
+```text
+Make one Codex-derived agent produce research-grade outputs.
+```
+
+Build:
+
+```text
+- PromptCompiler
+- ResearchPlanner
+- Hypothesis generator prompt
+- Experiment planner prompt
+- Builder prompt
+- Evidence Librarian prompt
+- Report schema
+```
+
+Single-agent sequence:
+
+```text
+1. Read objective.
+2. Produce hypotheses.
+3. Produce experiment plan.
+4. Execute plan.
+5. Produce claims.
+6. Link evidence.
+7. Produce final report.
+```
+
+Acceptance criteria:
+
+```text
+- One agent can complete a code research objective.
+- Every final claim is supported, unknown, not_tested, or contradicted.
+- Evidence health is computed.
+- Report is reproducible.
+```
+
+Tests:
+
+```text
+- golden run tests
+- structured output validation
+- unsupported claim detection
+- report generation tests
+```
+
+---
+
+## Phase 7 — Verifier layer
+
+Goal:
+
+```text
+Prevent the builder agent from grading itself.
+```
+
+Build:
+
+```text
+VerifierService
+VerifierRuntimeProfile
+VerifierReport
+CleanWorkspaceRunner
+ClaimChecker
+ArtifactHashChecker
+TestReplayRunner
+```
+
+Rules:
+
+```text
+- Verifier cannot edit the builder’s evidence.
+- Verifier runs in separate workspace.
+- Verifier can mark claims contradicted.
+- Verifier can reject report.
+```
+
+Acceptance criteria:
+
+```text
+- Verifier reruns tests in clean workspace.
+- Verifier detects missing artifacts.
+- Verifier detects unsupported supported-claims.
+- Verifier report appears in dashboard.
+```
+
+Tests:
+
+```text
+- fake passing builder / failing verifier test
+- missing artifact test
+- modified benchmark test
+- unsupported claim test
+```
+
+---
+
+## Phase 8 — Multi-agent lab
+
+Goal:
+
+```text
+Add typed multi-agent collaboration without chat chaos.
+```
+
+Roles:
+
+```text
+Principal Investigator
+Planner
+Builder
+Verifier
+Adversarial Reviewer
+Evidence Librarian
+Toolsmith
+Domain Specialist
+```
+
+Important rule:
+
+```text
+Agents exchange typed artifacts, not endless freeform chat.
+```
+
+Artifacts:
+
+```text
+hypothesis.json
+experiment_plan.json
+implementation_patch.diff
+review.json
+verification_report.json
+evidence.json
+claims.json
+```
+
+Acceptance criteria:
+
+```text
+- Multiple agents can work one objective.
+- Each agent has a separate thread.
+- Agent outputs are typed.
+- Research graph remains traceable.
+- Costs/budgets remain enforced.
+```
+
+Tests:
+
+```text
+- multi-agent fixture run
+- role permission tests
+- artifact handoff tests
+- deadlock/cycle tests
+- budget exhaustion tests
+```
+
+---
+
+## Phase 9 — Dashboard v1 complete
+
+Goal:
+
+```text
+Make Autoresearch usable from the dashboard app.
+```
+
+Views:
+
+```text
+Overview
+New Objective
+Objective Detail
+Run List
+Run Detail
+Live Event Stream
+Agent Threads
+Hypothesis Board
+Experiment Board
+Evidence Health
+Claims Table
+Artifact Browser
+Verifier Panel
+Approval Queue
+Settings
+```
+
+Acceptance criteria:
+
+```text
+- User can create objective.
+- User can start dry-run or real run.
+- User can monitor live run.
+- User can approve/deny requests.
+- User can inspect evidence.
+- User can open final report.
+```
+
+Tests:
+
+```text
+- UI route tests
+- component tests
+- app-server event stream tests
+- approval interaction tests
+- accessibility smoke tests
+```
+
+---
+
+## Phase 10 — Tool Forge
+
+Goal:
+
+```text
+Let agents create reusable tools safely.
+```
+
+Build:
+
+```text
+ToolDefinition schema
+ToolRegistry
+QuarantineRunner
+ToolTestHarness
+ToolPromotionWorkflow
+ToolPermissionManifest
+```
+
+Lifecycle:
+
+```text
+proposed -> quarantined -> tested -> verified -> promoted
+```
+
+Acceptance criteria:
+
+```text
+- Agent-created tool cannot run globally until promoted.
+- Tool has schema/docs/tests.
+- Tool permissions are explicit.
+- Verifier must approve promotion.
+```
+
+Tests:
+
+```text
+- unsafe tool blocked
+- missing tests blocked
+- permission escalation blocked
+- promoted tool usable in future run
+```
+
+---
+
+## Phase 11 — Prompt Registry and evals
+
+Goal:
+
+```text
+Make prompts measurable instead of vibes-based.
+```
+
+Build:
+
+```text
+PromptTemplate schema
+PromptCompiler
+PromptVersionRegistry
+GoldenObjectiveSet
+Evaluator
+RegressionReport
+```
+
+Metrics:
+
+```text
+task_success
+evidence_completeness
+unsupported_claim_rate
+runtime_cost
+tool_call_count
+verification_pass_rate
+human_approval_count
+```
+
+Acceptance criteria:
+
+```text
+- Prompt changes are versioned.
+- Prompt changes can be evaluated against golden objectives.
+- Regressions are visible.
+```
+
+Tests:
+
+```text
+- prompt hash tests
+- golden objective tests
+- regression detection tests
+```
+
+---
+
+## Phase 12 — Domain packs
+
+Goal:
+
+```text
+Specialize Autoresearch for real domains.
+```
+
+### 12.1 Code pack
+
+Capabilities:
+
+```text
+- bugfix
+- refactor
+- test generation
+- benchmark comparison
+- dependency audit
+```
+
+### 12.2 ML pack
+
+Capabilities:
+
+```text
+- dataset inspection
+- baseline modeling
+- training run plan
+- metric tracking
+- leakage checks
+- reproducibility bundle
+```
+
+### 12.3 Quant pack
+
+Strictly research/backtesting only.
+
+Capabilities:
+
+```text
+- historical backtest
+- walk-forward test
+- robustness test
+- strategy report
+- risk metrics
+```
+
+Forbidden by default:
+
+```text
+- live trading
+- brokerage connection
+- order placement
+- guaranteed profit claims
+```
+
+### 12.4 Security pack
+
+Safe defensive/lab use only.
+
+Capabilities:
+
+```text
+- static analysis
+- detection engineering
+- secure code review
+- sandboxed lab reproduction
+- log analysis
+```
+
+Forbidden by default:
+
+```text
+- unauthorized targets
+- malware deployment
+- credential theft
+- persistence/evasion tooling
+```
+
+### 12.5 Business pack
+
+Capabilities:
+
+```text
+- market research
+- workflow automation planning
+- document analysis
+- ops dashboards
+```
+
+### 12.6 RL pack
+
+Capabilities:
+
+```text
+- Gymnasium experiments
+- reward design
+- evaluation harness
+- reproducibility logging
+```
+
+### 12.7 Simulation pack
+
+Capabilities:
+
+```text
+- Isaac Sim / Omniverse experiment planning
+- OpenUSD scenario generation
+- simulated metrics
+- video/artifact capture
+- embodied evidence reports
+```
+
+Acceptance criteria:
+
+```text
+- Each domain pack has schema.
+- Each domain pack has default permissions.
+- Each domain pack has example objectives.
+- Each domain pack has verifier rules.
+```
+
+---
+
+## Phase 13 — Reproducibility bundles
+
+Goal:
+
+```text
+Make runs portable and auditable.
+```
+
+Bundle:
+
+```text
+run.zip
+  objective.yaml
+  manifest.json
+  events.jsonl
+  codex-events.jsonl
+  artifacts/
+  claims.json
+  evidence.json
+  verifier_report.json
+  report.md
+  reproduction.md
+  environment.json
+  hashes.json
+```
+
+Acceptance criteria:
+
+```text
+- Bundle validates.
+- Bundle can be replayed in read-only mode.
+- Bundle can be inspected without running agents.
+```
+
+Tests:
+
+```text
+- bundle creation tests
+- hash validation tests
+- replay tests
+```
+
+---
+
+## Phase 14 — Runtime hardening
+
+Goal:
+
+```text
+Make the forked runtime safer and maintainable.
+```
+
+Hardening:
+
+```text
+- upstream sync process
+- vulnerability review
+- dependency audit
+- sandbox escape tests
+- path traversal tests
+- secret redaction tests
+- dangerous flag tests
+- MCP permission tests
+- network allowlist tests
+- approval bypass tests
+```
+
+Acceptance criteria:
+
+```text
+- No known dangerous modes enabled by default.
+- Runtime patchset documented.
+- Upstream merge tested.
+- Security test suite passes.
+```
+
+---
+
+## Phase 15 — Local release
+
+Goal:
+
+```text
+Ship usable local product.
+```
+
+Release artifacts:
+
+```text
+arl CLI
+arl-codexd
+arl-codex-exec
+dashboard section
+schemas
+examples
+docs
+installer/dev setup
+```
+
+Supported platforms:
+
+```text
+Windows first
+Linux second
+macOS third
+```
+
+Windows matters because your local environment is Windows.
+
+Acceptance criteria:
+
+```text
+- Install works on Windows.
+- arl doctor passes.
+- dashboard opens Autoresearch section.
+- user can run code objective.
+- report is evidence-linked.
+- verifier works.
+```
+
+---
+
+## Phase 16 — Cloud/collaboration optional
+
+Do not build this early.
+
+Future only:
+
+```text
+- remote runners
+- team run sharing
+- hosted artifact storage
+- user accounts
+- billing
+- cloud sync
+```
+
+Only after local product is strong.
+
+---
+
+# 13. Runtime process model: final version
+
+## Local dashboard run
+
+```text
+Dashboard
+  -> Autoresearch API/service
+      -> RunManager
+          -> WorkspaceManager
+          -> RuntimeManager
+              -> arl-codexd child process
+                  -> Codex core
+                  -> sandboxed tools
+          -> EventMapper
+          -> EvidenceKernel
+          -> Verifier
+      -> SQLite + JSONL + ArtifactStore
+  -> Dashboard event stream
+```
+
+## One-shot CLI run
+
+```text
+arl run objective.yaml
+  -> validates objective
+  -> creates run folder
+  -> starts arl-codex-exec
+  -> captures JSONL
+  -> maps events
+  -> builds evidence
+  -> runs verifier
+  -> writes report
+```
+
+## Multi-agent run
+
+```text
+RunManager
+  -> arl-codexd
+      -> thread: principal_investigator
+      -> thread: planner
+      -> thread: builder
+      -> thread: verifier
+      -> thread: reviewer
+      -> thread: evidence_librarian
+```
+
+Each thread has its own:
+
+```text
+role prompt
+budget
+tool permissions
+artifact outputs
+claim authority
+```
+
+---
+
+# 14. What exactly to patch into Codex
+
+## Patch 1 — ARL runtime identity
+
+Add:
+
+```text
+arl_runtime_version
+upstream_codex_commit
+arl_patchset_version
+arl_runtime_mode
+```
+
+Expose through:
+
+```text
+arl.runtime.info
+```
+
+## Patch 2 — ARL run context
+
+Runtime receives:
+
+```text
+--arl-run-id
+--arl-run-root
+--arl-objective-path
+--arl-workspace-root
+--arl-profile
+```
+
+## Patch 3 — ARL event envelope
+
+Every Codex event can be emitted as:
+
+```json
+{
+  "arl_run_id": "...",
+  "arl_event_id": "...",
+  "codex_thread_id": "...",
+  "codex_turn_id": "...",
+  "codex_item_id": "...",
+  "raw_codex_event": {},
+  "mapped_type": "command.completed",
+  "timestamp": "..."
+}
+```
+
+## Patch 4 — Evidence artifact hook
+
+When Codex creates:
+
+```text
+file change
+command output
+test result
+agent final message
+MCP tool call result
+```
+
+Autoresearch can register it as candidate evidence.
+
+## Patch 5 — Policy guard
+
+Before command/tool execution:
+
+```text
+Codex proposed command
+  -> Codex sandbox/approval model
+  -> ARL permission policy
+  -> allow / deny / approval required
+```
+
+## Patch 6 — Dangerous mode blocking
+
+Autoresearch policy must block:
+
+```text
+--dangerously-bypass-approvals-and-sandbox
+--yolo
+danger-full-access
+unrestricted network
+unapproved MCP
+```
+
+Codex docs explicitly label the bypass flag as running commands without approvals or sandboxing and only suitable inside externally hardened environments. ([OpenAI Developers][7])
+
+## Patch 7 — App-server ARL extensions
+
+Add methods:
+
+```text
+arl.runtime.info
+arl.run.attach
+arl.run.status
+arl.policy.set
+arl.policy.get
+arl.evidence.list
+arl.approval.respond
+arl.thread.create_for_role
+```
+
+Keep normal Codex protocol intact.
+
+## Patch 8 — Output schema enforcement
+
+Autoresearch should force final outputs through schemas:
+
+```text
+hypotheses.schema.json
+experiment-plan.schema.json
+claims.schema.json
+evidence.schema.json
+report.schema.json
+```
+
+Codex already supports `--output-schema` for structured final outputs in `codex exec`; Autoresearch should generalize that discipline into the app-server/multi-agent flow. ([OpenAI Developers][2])
+
+---
+
+# 15. Security model
+
+## Default-deny
+
+Defaults:
+
+```text
+network: none
+mcp: disabled
+secrets: none
+filesystem: workspace-only
+danger-full-access: blocked
+live trading: blocked
+brokerage: blocked
+external writes: blocked
+```
+
+## Approval gates
+
+Require approval for:
+
+```text
+- network access
+- package installation
+- sandbox escalation
+- writing outside workspace
+- MCP enablement
+- long-running jobs
+- secret access
+- domain-specific high-risk actions
+```
+
+## Secrets
+
+Rules:
+
+```text
+- Never log secret values.
+- Never include secrets in artifacts.
+- Never expose secrets to agents by default.
+- Secret names may appear; values may not.
+```
+
+## Quant/trading safety
+
+Quant pack is research-only.
+
+Blocked:
+
+```text
+- live order placement
+- brokerage login
+- account balance reads
+- automated trading
+- guaranteed profit claims
+```
+
+## Security pack safety
+
+Security pack is defensive/lab-only.
+
+Blocked:
+
+```text
+- unauthorized targets
+- credential theft
+- persistence
+- evasion
+- malware deployment
+- destructive exploitation
+```
+
+---
+
+# 16. Dashboard product spec
+
+## Overview page
+
+Shows:
+
+```text
+- Active runs
+- Completed runs
+- Evidence health
+- Failed runs
+- Unknown claims
+- Runtime version
+- Sandbox mode
+- Cost/time usage
+```
+
+## Run detail page
+
+Tabs:
+
+```text
+Timeline
+Agents
+Hypotheses
+Experiments
+Events
+Commands
+Artifacts
+Evidence
+Claims
+Verifier
+Report
+Settings
+```
+
+## Evidence page
+
+Shows:
+
+```text
+- supported claims
+- partially supported claims
+- contradicted claims
+- not tested claims
+- unknown claims
+- orphan evidence
+- evidence strength distribution
+```
+
+## Approval queue
+
+Shows:
+
+```text
+- requested action
+- requesting agent
+- command/tool
+- risk level
+- policy reason
+- approve once
+- approve always for this run
+- deny
+```
+
+## Tool Forge page
+
+Shows:
+
+```text
+- proposed tools
+- quarantined tools
+- test status
+- permission manifest
+- promotion status
+```
+
+## Runtime settings
+
+Shows:
+
+```text
+- runtime mode
+- bundled/forked version
+- upstream Codex commit
+- ARL patchset
+- sandbox mode
+- MCP status
+- auth mode
+- network mode
+```
+
+---
+
+# 17. CLI commands
+
+Final CLI:
+
+```bash
+arl doctor
+arl init
+arl objective validate objective.yaml
+arl run objective.yaml
+arl run --dry-run objective.yaml
+arl run --runtime external-codex objective.yaml
+arl run --runtime bundled-codex objective.yaml
+arl run --runtime arl-codexd objective.yaml
+arl runs list
+arl runs show <run_id>
+arl runs replay <run_id>
+arl evidence check <run_id>
+arl verify <run_id>
+arl report open <run_id>
+arl runtime doctor
+arl runtime versions
+arl runtime install <version>
+arl runtime pin <version>
+arl codex upstream-status
+arl codex patch-status
+arl dashboard dev
+```
+
+---
+
+# 18. Testing strategy
+
+## Unit tests
+
+```text
+schemas
+event mapping
+evidence health
+claim linking
+permission policy
+run ID generation
+prompt hashing
+artifact hashing
+```
+
+## Integration tests
+
+```text
+dry-run objective
+external Codex mock
+arl-codexd mock JSON-RPC
+real arl-codexd smoke
+dashboard stream
+verifier clean workspace
+```
+
+## Security tests
+
+```text
+path traversal
+secret redaction
+network denial
+MCP disabled
+danger-full-access blocked
+write outside workspace blocked
+approval bypass blocked
+```
+
+## Reproducibility tests
+
+```text
+golden run replay
+bundle validation
+artifact hash verification
+event ledger integrity
+```
+
+## Upstream fork tests
+
+```text
+upstream merge compiles
+ARL patches apply
+Codex upstream tests pass or are documented
+ARL runtime tests pass
+protocol compatibility tests pass
+```
+
+---
+
+# 19. Definition of full product completion
+
+Autoresearch Lab is “complete enough” when all of this is true:
+
+```text
+- It ships a pinned ARL Codex-derived runtime.
+- It does not depend on global user Codex.
+- It can create and validate objective contracts.
+- It can provision isolated run workspaces.
+- It can run arl-codexd in controlled runtime homes.
+- It can stream live agent events into the dashboard.
+- It can support one-shot CLI and dashboard-driven runs.
+- It can run single-agent and multi-agent research workflows.
+- It can enforce permissions and budgets.
+- It can produce hypotheses and experiment plans.
+- It can capture commands, artifacts, logs, metrics, and diffs.
+- It can create evidence-linked claims.
+- It can mark unsupported claims as unknown/not_tested.
+- It can run independent verification.
+- It can produce reproducibility bundles.
+- It has Tool Forge with quarantine and promotion.
+- It has prompt registry and evals.
+- It has code, ML, quant-readonly, security-lab, business, RL, and simulation domain packs.
+- It has a dashboard section inside the larger dashboard app.
+- It has Windows-first runtime support.
+- It has upstream Codex fork maintenance process.
+```
+
+---
+
+# 20. The corrected build sequence
+
+The clean build order is:
+
+```text
+1. Full Codex repo audit
+2. Product contract
+3. Dry-run Autoresearch foundation
+4. External Codex exec adapter
+5. Bundled pinned upstream Codex runtime
+6. Forked arl-codex runtime
+7. ARL runtime environment isolation
+8. arl-codexd app-server integration
+9. Single-agent research loop
+10. Evidence kernel
+11. Verifier
+12. Dashboard live run UI
+13. Multi-agent typed artifact workflow
+14. Tool Forge
+15. Prompt registry/evals
+16. Domain packs
+17. Reproducibility bundles
+18. Runtime hardening
+19. Windows-first packaging
+20. Local release
+21. Optional cloud/collaboration
+```
+
+---
+
+# 21. Final recommendation
+
+Your second instinct is right, but with one refinement:
+
+> **Do not immediately hack Codex into a messy fork. First wrap it, then bundle it, then fork it cleanly.**
+
+The end-state should not be:
+
+```text
+Autoresearch launches whatever codex.exe is installed on the user’s machine.
+```
+
+The end-state should be:
+
+```text
+Autoresearch ships and controls arl-codexd,
+a pinned Codex-derived runtime with Autoresearch-specific event, evidence, policy, and dashboard hooks.
+```
+
+That gives you the product you actually want: not a wrapper around Codex, but a research operating system built on a controlled Codex runtime.
+
+[1]: https://github.com/openai/codex "GitHub - openai/codex: Lightweight coding agent that runs in your terminal · GitHub"
+[2]: https://developers.openai.com/codex/noninteractive "Non-interactive mode – Codex | OpenAI Developers"
+[3]: https://openai.com/index/unlocking-the-codex-harness/ "Unlocking the Codex harness: how we built the App Server | OpenAI"
+[4]: https://developers.openai.com/codex/agent-approvals-security "Agent approvals & security – Codex | OpenAI Developers"
+[5]: https://github.com/openai/codex/blob/main/codex-rs/README.md "codex/codex-rs/README.md at main · openai/codex · GitHub"
+[6]: https://developers.openai.com/codex/app-server "App Server – Codex | OpenAI Developers"
+[7]: https://developers.openai.com/codex/cli/reference "Command line options – Codex CLI | OpenAI Developers"

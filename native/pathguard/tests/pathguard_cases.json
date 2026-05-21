@@ -1,0 +1,6 @@
+[
+  { "root": "workspace", "candidate": "src/file.txt", "allowed": true },
+  { "root": "workspace", "candidate": "../outside.txt", "allowed": false },
+  { "root": "workspace", "candidate": "src/../../outside.txt", "allowed": false }
+]
+

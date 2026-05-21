@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autoresearch.local/schemas/event.schema.json",
+  "title": "Autoresearch Event",
+  "type": "object",
+  "required": ["event_id", "run_id", "sequence", "timestamp", "type", "producer", "payload"],
+  "properties": {
+    "event_id": { "type": "string" },
+    "run_id": { "type": "string" },
+    "sequence": { "type": "number" },
+    "timestamp": { "type": "string" },
+    "type": { "type": "string" },
+    "producer": { "type": "string" },
+    "payload": { "type": "object" }
+  }
+}
+

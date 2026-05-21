@@ -1,0 +1,23 @@
+[
+  {
+    "claim_id": "claim_001",
+    "run_id": "dry-run.example",
+    "text": "The dashboard can render a sample dry-run.",
+    "status": "supported",
+    "evidence_ids": ["evidence_001"],
+    "limitations": ["Fixture only."],
+    "created_at": "2026-05-07T00:00:00.000Z",
+    "created_by": "fixture"
+  },
+  {
+    "claim_id": "claim_002",
+    "run_id": "dry-run.example",
+    "text": "Forked arl-codex runtime execution is available.",
+    "status": "not_tested",
+    "evidence_ids": [],
+    "limitations": ["Runtime fork is a later phase."],
+    "created_at": "2026-05-07T00:00:00.000Z",
+    "created_by": "fixture"
+  }
+]
+

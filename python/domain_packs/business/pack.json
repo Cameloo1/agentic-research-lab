@@ -1,0 +1,19 @@
+{
+  "domain": "business",
+  "capabilities": ["market research", "workflow automation planning", "document analysis", "ops dashboards"],
+  "default_permissions": {
+    "filesystem": {
+      "read_roots": ["./workspace"],
+      "write_roots": [".arl/runs/{run_id}/workspace"],
+      "forbidden_roots": ["~/.ssh", "~/.aws", "~/.codex"]
+    },
+    "network": { "mode": "none", "allowlist": [] },
+    "commands": { "allow": ["python", "node"], "deny": ["rm -rf", "danger-full-access"] },
+    "secrets": { "mode": "none", "allowed_names": [] },
+    "mcp": { "enabled": false, "allowed_servers": [], "require_approval": true },
+    "tools": { "allow": [], "deny": [], "require_manifests": true }
+  },
+  "verifier_rules": ["market claims need source artifacts", "unknowns must stay visible"],
+  "forbidden_actions": ["use private customer data without permission"],
+  "forbidden_claims": ["market leadership without cited source"]
+}

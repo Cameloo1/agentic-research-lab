@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autoresearch.local/schemas/objective.schema.json",
+  "title": "Autoresearch Objective Contract",
+  "type": "object",
+  "required": ["id", "title", "goal", "domain", "risk_level", "created_at", "version", "runtime", "success_metrics", "budgets", "permissions", "required_outputs", "forbidden_actions", "forbidden_claims"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "title": { "type": "string", "minLength": 3 },
+    "goal": { "type": "string", "minLength": 10 },
+    "domain": { "type": "string", "enum": ["code", "ml", "quant", "security", "business", "rl", "simulation"] },
+    "risk_level": { "type": "string", "enum": ["low", "medium", "high"] },
+    "created_at": { "type": "string" },
+    "version": { "type": "string" },
+    "runtime": { "$ref": "./runtime-profile.schema.json" },
+    "success_metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "description", "measurement", "target"],
+        "properties": {
+          "id": { "type": "string" },
+          "description": { "type": "string" },
+          "measurement": { "type": "string" },
+          "target": { "type": "string" }
+        }
+      }
+    },
+    "budgets": {
+      "type": "object",
+      "required": ["max_minutes", "max_agent_turns", "max_tool_calls", "max_estimated_cost_usd"],
+      "properties": {
+        "max_minutes": { "type": "number", "minimum": 1 },
+        "max_agent_turns": { "type": "number", "minimum": 1 },
+        "max_tool_calls": { "type": "number", "minimum": 0 },
+        "max_estimated_cost_usd": { "type": "number", "minimum": 0 }
+      }
+    },
+    "permissions": { "$ref": "./permission-manifest.schema.json" },
+    "required_outputs": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "forbidden_actions": { "type": "array", "items": { "type": "string" } },
+    "forbidden_claims": { "type": "array", "items": { "type": "string" } },
+    "metadata": { "type": "object" }
+  }
+}
+
