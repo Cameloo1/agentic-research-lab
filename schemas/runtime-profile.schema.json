@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autoresearch.local/schemas/runtime-profile.schema.json",
+  "title": "Runtime Profile",
+  "type": "object",
+  "required": ["mode", "codex_runtime", "sandbox", "network", "approval_policy"],
+  "properties": {
+    "mode": { "type": "string", "enum": ["dry_run", "external_codex_cli", "bundled_upstream_codex", "forked_codex_exec", "forked_codex_app_server", "arl-codexd"] },
+    "codex_runtime": { "type": "string", "enum": ["none", "stock", "bundled-upstream", "arl-fork"] },
+    "sandbox": { "type": "string", "enum": ["read-only", "workspace-write"] },
+    "network": { "type": "string", "enum": ["none", "allowlist"] },
+    "approval_policy": { "type": "string", "enum": ["never", "on-request", "untrusted"] }
+  }
+}
+

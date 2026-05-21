@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autoresearch.local/schemas/verifier-report.schema.json",
+  "title": "Verifier Report",
+  "type": "object",
+  "required": ["run_id", "status", "checked_at", "checks", "unsupported_claims", "missing_artifacts", "limitations"],
+  "properties": {
+    "run_id": { "type": "string" },
+    "status": { "type": "string", "enum": ["passed", "failed", "needs_review"] },
+    "checked_at": { "type": "string" },
+    "checks": { "type": "array", "items": { "type": "object" } },
+    "unsupported_claims": { "type": "array", "items": { "type": "string" } },
+    "missing_artifacts": { "type": "array", "items": { "type": "string" } },
+    "limitations": { "type": "array", "items": { "type": "string" } }
+  }
+}
+

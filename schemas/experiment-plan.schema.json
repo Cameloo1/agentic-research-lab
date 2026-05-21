@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autoresearch.local/schemas/experiment-plan.schema.json",
+  "title": "Experiment Plan",
+  "type": "object",
+  "required": ["plan_id", "run_id", "hypothesis_ids", "steps", "expected_artifacts", "risk_level"],
+  "properties": {
+    "plan_id": { "type": "string" },
+    "run_id": { "type": "string" },
+    "hypothesis_ids": { "type": "array", "items": { "type": "string" } },
+    "steps": { "type": "array", "items": { "type": "string" } },
+    "expected_artifacts": { "type": "array", "items": { "type": "string" } },
+    "risk_level": { "type": "string", "enum": ["low", "medium", "high"] }
+  }
+}
+

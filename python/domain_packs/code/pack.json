@@ -1,0 +1,19 @@
+{
+  "domain": "code",
+  "capabilities": ["bugfix", "refactor", "test generation", "benchmark comparison", "dependency audit"],
+  "default_permissions": {
+    "filesystem": {
+      "read_roots": ["./workspace"],
+      "write_roots": [".arl/runs/{run_id}/workspace"],
+      "forbidden_roots": ["~/.ssh", "~/.aws", "~/.codex"]
+    },
+    "network": { "mode": "none", "allowlist": [] },
+    "commands": { "allow": ["node", "npm", "python", "pytest", "git"], "deny": ["rm -rf", "danger-full-access"] },
+    "secrets": { "mode": "none", "allowed_names": [] },
+    "mcp": { "enabled": false, "allowed_servers": [], "require_approval": true },
+    "tools": { "allow": [], "deny": [], "require_manifests": true }
+  },
+  "verifier_rules": ["tests must be replayable", "claims need evidence ids"],
+  "forbidden_actions": ["modify files outside workspace"],
+  "forbidden_claims": ["fully proven without tests"]
+}

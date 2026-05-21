@@ -1,0 +1,44 @@
+# Local secrets and machine-specific configuration.
+.env
+.env.*
+!.env.example
+
+# Dependency caches and package-manager output.
+node_modules/
+.npm/
+.pnpm-store/
+coverage/
+
+# Autoresearch local state, run ledgers, approval queues, and logs.
+/.arl/
+*.log
+
+# Build, release, benchmark, and audit outputs.
+/dist/
+/target/
+**/target/
+/reports/
+native/pathguard/build/
+runtime/arl-codex/shim/target/
+
+# Local reference checkouts and helper binaries.
+/upstream/openai-codex/
+/.codex-tools/
+
+# Generated example reports are promoted intentionally, not by default.
+examples/reports/*.report.md
+!examples/reports/.gitkeep
+
+# Local first-commit/audit inventories.
+FIRST_COMMIT_CANDIDATES.md
+
+# Python and test caches.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Editor and OS noise.
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

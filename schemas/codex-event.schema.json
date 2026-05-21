@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autoresearch.local/schemas/codex-event.schema.json",
+  "title": "Raw Codex Event",
+  "type": "object",
+  "required": ["type"],
+  "properties": {
+    "type": { "type": "string" },
+    "item": { "type": "object" },
+    "thread_id": { "type": "string" },
+    "turn_id": { "type": "string" },
+    "error": { "type": "object" }
+  }
+}
+

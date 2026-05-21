@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autoresearch.local/schemas/permission-manifest.schema.json",
+  "title": "Permission Manifest",
+  "type": "object",
+  "required": ["filesystem", "network", "commands", "secrets", "mcp", "tools"],
+  "properties": {
+    "filesystem": {
+      "type": "object",
+      "required": ["read_roots", "write_roots", "forbidden_roots"],
+      "properties": {
+        "read_roots": { "type": "array", "items": { "type": "string" } },
+        "write_roots": { "type": "array", "items": { "type": "string" } },
+        "forbidden_roots": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "network": {
+      "type": "object",
+      "required": ["mode", "allowlist"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["none", "allowlist"] },
+        "allowlist": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "commands": {
+      "type": "object",
+      "required": ["allow", "deny"],
+      "properties": {
+        "allow": { "type": "array", "items": { "type": "string" } },
+        "deny": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "required": ["mode", "allowed_names"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["none", "allowlist"] },
+        "allowed_names": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "mcp": {
+      "type": "object",
+      "required": ["enabled", "allowed_servers", "require_approval"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "allowed_servers": { "type": "array", "items": { "type": "string" } },
+        "require_approval": { "type": "boolean" }
+      }
+    },
+    "tools": {
+      "type": "object",
+      "required": ["allow", "deny", "require_manifests"],
+      "properties": {
+        "allow": { "type": "array", "items": { "type": "string" } },
+        "deny": { "type": "array", "items": { "type": "string" } },
+        "require_manifests": { "type": "boolean" }
+      }
+    }
+  }
+}

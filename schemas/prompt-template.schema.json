@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autoresearch.local/schemas/prompt-template.schema.json",
+  "title": "Prompt Template",
+  "type": "object",
+  "required": ["prompt_id", "version", "role", "template", "hash"],
+  "properties": {
+    "prompt_id": { "type": "string" },
+    "version": { "type": "string" },
+    "role": { "type": "string" },
+    "template": { "type": "string" },
+    "hash": { "type": "string" }
+  }
+}
+

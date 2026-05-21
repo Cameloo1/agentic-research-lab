@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autoresearch.local/schemas/hypothesis.schema.json",
+  "title": "Hypothesis",
+  "type": "object",
+  "required": ["hypothesis_id", "run_id", "text", "rationale", "status"],
+  "properties": {
+    "hypothesis_id": { "type": "string" },
+    "run_id": { "type": "string" },
+    "text": { "type": "string" },
+    "rationale": { "type": "string" },
+    "status": { "type": "string", "enum": ["proposed", "tested", "rejected", "unknown"] }
+  }
+}
+

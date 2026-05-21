@@ -1,0 +1,25 @@
+{
+  "run_id": "dry-run.example",
+  "objective_id": "code-bugfix",
+  "status": "completed",
+  "created_at": "2026-05-07T00:00:00.000Z",
+  "updated_at": "2026-05-07T00:00:00.000Z",
+  "runtime": {
+    "kind": "dry_run",
+    "codex_source": "none",
+    "codex_upstream_commit": "163eac9306e86b38c5ab3986eefd5fd3be616b06",
+    "arl_patchset": "0.1.0",
+    "app_server_protocol_version": "not_used"
+  },
+  "workspace_root": "examples/runs/dry-run.example/workspace",
+  "run_root": "examples/runs/dry-run.example",
+  "schema_version": "0.1.0",
+  "budgets": {},
+  "system": {},
+  "summary": {
+    "dry_run": true,
+    "codex_execution": false,
+    "shell_execution": false
+  }
+}
+

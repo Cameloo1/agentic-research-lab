@@ -1,0 +1,18 @@
+[package]
+name = "arl-codex-shim"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[[bin]]
+name = "arl-codex-exec"
+path = "src/bin/arl-codex-exec.rs"
+
+[[bin]]
+name = "arl-codexd"
+path = "src/bin/arl-codexd.rs"
+
+[lib]
+name = "arl_codex_shim"
+path = "src/lib.rs"
+

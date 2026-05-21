@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "autoresearch-lab",
+  "name": "Autoresearch Lab",
+  "command": "npm.cmd run arl -- dashboard dev --port %PORT%",
+  "cwd": ".",
+  "protocol": "http",
+  "healthUrl": "/api/health",
+  "env": {
+    "HOST": "127.0.0.1",
+    "RELAYBASE_URL": "http://127.0.0.1:7777"
+  }
+}

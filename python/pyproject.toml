@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "autoresearch-utils"
+version = "0.1.0"
+description = "Python helper package for Autoresearch Lab run artifacts, metrics, reports, and verification."
+requires-python = ">=3.12"
+authors = [
+  { name = "Autoresearch Lab" }
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["autoresearch_utils*"]

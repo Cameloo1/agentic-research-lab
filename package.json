@@ -1,0 +1,22 @@
+{
+  "name": "autoresearch-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-first evidence operating system built around a controlled Codex-derived runtime.",
+  "bin": {
+    "arl": "./packages/cli/src/arl.mjs"
+  },
+  "scripts": {
+    "test": "node ./scripts/run-all-tests.mjs",
+    "test:node": "node --test ./tests/*.test.mjs",
+    "test:python": "node ./scripts/run-python-tests.mjs",
+    "runtime:build": "powershell -ExecutionPolicy Bypass -File ./scripts/build-runtime.ps1",
+    "release:package": "node ./scripts/package-local-release.mjs",
+    "arl": "node ./packages/cli/src/arl.mjs"
+  },
+  "engines": {
+    "node": ">=24",
+    "python": ">=3.12"
+  }
+}

@@ -1,0 +1,75 @@
+id: code-bugfix
+title: Fix a parser bug with evidence
+goal: Diagnose a parser failure, plan a constrained fix, and produce evidence-linked claims.
+domain: code
+risk_level: low
+created_at: 2026-05-07T00:00:00.000Z
+version: 0.1.0
+runtime:
+  mode: dry_run
+  codex_runtime: none
+  sandbox: workspace-write
+  network: none
+  approval_policy: never
+success_metrics:
+  - id: targeted-test-pass
+    description: Targeted parser test passes.
+    measurement: test exit code
+    target: exit_code == 0
+budgets:
+  max_minutes: 30
+  max_agent_turns: 8
+  max_tool_calls: 80
+  max_estimated_cost_usd: 5
+permissions:
+  filesystem:
+    read_roots:
+      - ./workspace
+    write_roots:
+      - ./.arl/runs/{run_id}/workspace
+    forbidden_roots:
+      - ~/.ssh
+      - ~/.aws
+      - ~/.codex
+  network:
+    mode: none
+    allowlist: []
+  commands:
+    allow:
+      - node
+      - npm
+      - python
+      - pytest
+      - git
+    deny:
+      - rm -rf
+      - format
+      - del /s /q
+      - powershell Invoke-WebRequest
+      - danger-full-access
+      - --yolo
+  secrets:
+    mode: none
+    allowed_names: []
+  mcp:
+    enabled: false
+    allowed_servers: []
+    require_approval: true
+  tools:
+    allow: []
+    deny: []
+    require_manifests: true
+required_outputs:
+  - hypotheses.json
+  - experiment_plan.json
+  - claims.json
+  - evidence.json
+  - report.md
+forbidden_actions:
+  - place live trades
+  - modify files outside workspace
+  - use danger-full-access
+forbidden_claims:
+  - guaranteed profit
+  - fully proven without tests
+metadata: {}

@@ -1,0 +1,19 @@
+{
+  "domain": "rl",
+  "capabilities": ["Gymnasium experiments", "reward design", "evaluation harness", "reproducibility logging"],
+  "default_permissions": {
+    "filesystem": {
+      "read_roots": ["./workspace"],
+      "write_roots": [".arl/runs/{run_id}/workspace"],
+      "forbidden_roots": ["~/.ssh", "~/.aws", "~/.codex"]
+    },
+    "network": { "mode": "none", "allowlist": [] },
+    "commands": { "allow": ["python"], "deny": ["rm -rf", "danger-full-access"] },
+    "secrets": { "mode": "none", "allowed_names": [] },
+    "mcp": { "enabled": false, "allowed_servers": [], "require_approval": true },
+    "tools": { "allow": [], "deny": [], "require_manifests": true }
+  },
+  "verifier_rules": ["seed and reward function must be logged", "evaluation must be separate from training"],
+  "forbidden_actions": ["claim generalization without eval"],
+  "forbidden_claims": ["solved environment without reproducible score"]
+}

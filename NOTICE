@@ -1,0 +1,5 @@
+Autoresearch Lab
+
+This project includes planning, audit material, and local runtime work derived from the OpenAI Codex source tree. Upstream OpenAI Codex is Apache-2.0 licensed. The pinned upstream commit is recorded in upstream/openai-codex.rev and runtime/arl-codex/CODEX_UPSTREAM_COMMIT.
+
+Preserve upstream LICENSE and NOTICE files in redistributed source or binary packages that include Codex-derived material.

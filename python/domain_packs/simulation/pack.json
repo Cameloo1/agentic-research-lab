@@ -1,0 +1,19 @@
+{
+  "domain": "simulation",
+  "capabilities": ["Isaac Sim / Omniverse experiment planning", "OpenUSD scenario generation", "simulated metrics", "video/artifact capture", "embodied evidence reports"],
+  "default_permissions": {
+    "filesystem": {
+      "read_roots": ["./workspace"],
+      "write_roots": [".arl/runs/{run_id}/workspace"],
+      "forbidden_roots": ["~/.ssh", "~/.aws", "~/.codex"]
+    },
+    "network": { "mode": "none", "allowlist": [] },
+    "commands": { "allow": ["python"], "deny": ["rm -rf", "danger-full-access"] },
+    "secrets": { "mode": "none", "allowed_names": [] },
+    "mcp": { "enabled": false, "allowed_servers": [], "require_approval": true },
+    "tools": { "allow": [], "deny": [], "require_manifests": true }
+  },
+  "verifier_rules": ["scenario file must be preserved", "metrics must cite simulator output artifact"],
+  "forbidden_actions": ["represent simulated metrics as physical-world proof"],
+  "forbidden_claims": ["real robot performance without real-world evidence"]
+}

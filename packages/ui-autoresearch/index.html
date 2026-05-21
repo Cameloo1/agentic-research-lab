@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Autoresearch Lab</title>
+    <link rel="stylesheet" href="./src/styles.css">
+  </head>
+  <body>
+    <main class="shell" aria-labelledby="dashboard-title">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Codex CLI Research Lab</p>
+          <h1 id="dashboard-title">Autoresearch Lab</h1>
+        </div>
+        <div class="topbar-actions">
+          <span class="status-pill" id="runtime-mode" aria-live="polite">external_codex_cli</span>
+          <button id="toggle-developer" type="button" aria-label="Open developer controls">Developer</button>
+        </div>
+      </header>
+
+      <section id="overview" class="metric-grid" aria-label="Overview">
+        <article><span>Active</span><strong id="active-runs">0</strong></article>
+        <article><span>Completed</span><strong id="completed-runs">0</strong></article>
+        <article><span>Evidence</span><strong id="evidence-health">unknown</strong></article>
+        <article><span>Unknowns</span><strong id="unknown-claims">0</strong></article>
+      </section>
+
+      <section class="workbench">
+        <section class="chat-panel" aria-label="Codex prompt">
+          <div class="chat-header">
+            <div>
+              <h2>Research Agent</h2>
+              <p id="objective-title">Write a prompt, run Codex CLI, inspect artifacts.</p>
+            </div>
+            <span id="start-status" class="run-status" aria-live="polite">idle</span>
+          </div>
+          <label class="field prompt-field">
+            <span class="field-label">Prompt</span>
+            <textarea id="agent-prompt" rows="8" placeholder="Ask Codex to research, code, run, and produce artifacts in its sandbox." aria-label="Agent prompt"></textarea>
+          </label>
+          <div class="primary-actions" aria-label="Primary run actions">
+            <button id="run-agent-prompt" class="button-primary" type="button" aria-label="Run Codex CLI">Run</button>
+            <button id="save-objective" type="button" aria-label="Save prompt as objective">Save</button>
+            <button id="stop-run" type="button" aria-label="Stop active run" disabled>Stop</button>
+          </div>
+        </section>
+
+        <section class="artifact-panel" aria-label="Artifacts">
+          <div class="section-header">
+            <h2>Artifacts</h2>
+            <button id="refresh-artifacts" type="button" aria-label="Refresh artifacts">Refresh</button>
+          </div>
+          <div id="artifacts" class="artifact-list"></div>
+          <pre id="artifact-preview" class="artifact-preview"></pre>
+        </section>
+      </section>
+
+      <section class="console-panel" aria-label="Live console">
+        <div class="console-header">
+          <h2>Live Console</h2>
+          <div class="console-tabs" role="tablist" aria-label="Console filters">
+            <button class="console-tab active" type="button" data-console-filter="all" role="tab" aria-selected="true" aria-label="Show all console events">All</button>
+            <button class="console-tab" type="button" data-console-filter="main" role="tab" aria-selected="false" aria-label="Show main console events">Main</button>
+            <button class="console-tab" type="button" data-console-filter="subthreads" role="tab" aria-selected="false" aria-label="Show subthread console events">Subthreads</button>
+            <button class="console-tab" type="button" data-console-filter="commands" role="tab" aria-selected="false" aria-label="Show command console events">Commands</button>
+            <button class="console-tab" type="button" data-console-filter="artifacts" role="tab" aria-selected="false" aria-label="Show artifact console events">Artifacts</button>
+            <button class="console-tab" type="button" data-console-filter="system" role="tab" aria-selected="false" aria-label="Show system console events">System</button>
+            <button class="console-tab" type="button" data-console-filter="raw" role="tab" aria-selected="false" aria-label="Show raw console events">Raw</button>
+          </div>
+        </div>
+        <div id="events" class="console-stream" aria-live="polite"></div>
+      </section>
+
+      <aside id="developer-drawer" class="developer-drawer" aria-label="Developer controls" aria-hidden="true">
+        <div class="drawer-header">
+          <div>
+            <p class="eyebrow">Diagnostics</p>
+            <h2>Developer Drawer</h2>
+          </div>
+          <button id="close-developer" type="button" aria-label="Close developer controls">Close</button>
+        </div>
+
+        <section class="drawer-section">
+          <h3>Run Controls</h3>
+          <label class="field">
+            <span class="field-label">Objective</span>
+            <select id="objective-select" aria-label="Objective"></select>
+          </label>
+          <label class="field">
+            <span class="field-label">Runtime</span>
+            <select id="runtime-select" aria-label="Runtime">
+              <option value="external_codex_cli">external_codex_cli - Codex CLI sandbox</option>
+              <option value="dry_run">dry_run - diagnostic no model</option>
+              <option value="app_server_shim">app_server_shim - diagnostic fixture</option>
+              <option value="bundled_codex">bundled_codex - diagnostic smoke</option>
+              <option value="arl_codexd">arl_codexd - diagnostic local shim</option>
+              <option value="multi_agent_shim">multi_agent_shim - diagnostic fixture</option>
+              <option value="openrouter_model">openrouter_model - diagnostic model call</option>
+              <option value="openrouter_single_agent">openrouter_single_agent - diagnostic agent call</option>
+            </select>
+          </label>
+          <div class="drawer-grid">
+            <label class="field">
+              <span class="field-label">Model</span>
+              <input id="runtime-model" type="text" value="openai/gpt-5.4-mini" aria-label="Runtime model">
+            </label>
+            <label class="field">
+              <span class="field-label">Think</span>
+              <select id="runtime-reasoning" aria-label="Runtime reasoning">
+                <option value="">reasoning off</option>
+                <option value="low">low reasoning</option>
+                <option value="medium">medium reasoning</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Objective Template</h3>
+          <div class="drawer-grid">
+            <label class="field">
+              <span class="field-label">Title</span>
+              <input id="new-objective-title" type="text" placeholder="Saved objective title" aria-label="Objective title">
+            </label>
+            <label class="field">
+              <span class="field-label">Domain</span>
+              <select id="new-objective-domain" aria-label="Objective domain">
+                <option value="code">code</option>
+                <option value="ml">ml</option>
+                <option value="quant">quant</option>
+                <option value="security">security</option>
+                <option value="business">business</option>
+                <option value="rl">rl</option>
+                <option value="simulation">simulation</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span class="field-label">Goal</span>
+            <input id="new-objective-goal" type="text" placeholder="Saved objective goal" aria-label="Objective goal">
+          </label>
+          <div class="drawer-grid">
+            <label class="field">
+              <span class="field-label">Risk</span>
+              <select id="new-objective-risk" aria-label="Objective risk level">
+                <option value="low">low risk</option>
+                <option value="medium" selected>medium risk</option>
+                <option value="high">high risk</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">Minutes</span>
+              <input id="new-objective-minutes" type="number" min="1" value="30" aria-label="Max minutes">
+            </label>
+            <label class="field">
+              <span class="field-label">Turns</span>
+              <input id="new-objective-turns" type="number" min="1" value="8" aria-label="Max agent turns">
+            </label>
+            <label class="field">
+              <span class="field-label">Tools</span>
+              <input id="new-objective-tools" type="number" min="0" value="80" aria-label="Max tool calls">
+            </label>
+          </div>
+          <label class="field">
+            <span class="field-label">Cost</span>
+            <input id="new-objective-cost" type="number" min="0" step="0.01" value="5" aria-label="Max estimated cost USD">
+          </label>
+          <label class="field">
+            <span class="field-label">Outputs</span>
+            <input id="new-objective-outputs" type="text" value="hypotheses.json, experiment_plan.json, claims.json, evidence.json, report.md" aria-label="Required outputs">
+          </label>
+          <label class="field">
+            <span class="field-label">Commands</span>
+            <input id="new-objective-commands" type="text" value="node, npm, python, py, pip, powershell" aria-label="Allowed commands">
+          </label>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Run Detail</h3>
+          <div id="run-detail"></div>
+          <div id="run-list"></div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Agent Threads</h3>
+          <div id="agents"></div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Evidence</h3>
+          <div id="evidence-health-detail"></div>
+          <div id="claims"></div>
+          <div id="evidence"></div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Verifier</h3>
+          <div id="verifier-panel"></div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Approvals</h3>
+          <div id="approvals"></div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Runtime Settings</h3>
+          <div id="runtime-settings"></div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Domain Packs</h3>
+          <div id="domain-packs"></div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Tool Forge</h3>
+          <div id="tool-forge"></div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Prompt Registry</h3>
+          <div id="prompt-registry"></div>
+        </section>
+
+        <section class="drawer-section">
+          <h3>Boards</h3>
+          <div id="objective-detail-panel"></div>
+          <div id="hypothesis-board"></div>
+          <div id="experiment-board"></div>
+          <div id="settings-panel"></div>
+        </section>
+      </aside>
+    </main>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

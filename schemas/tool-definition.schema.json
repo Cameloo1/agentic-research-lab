@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://autoresearch.local/schemas/tool-definition.schema.json",
+  "title": "Tool Definition",
+  "type": "object",
+  "required": ["tool_id", "name", "status", "input_schema", "output_schema", "permission_manifest"],
+  "properties": {
+    "tool_id": { "type": "string" },
+    "name": { "type": "string" },
+    "status": { "type": "string", "enum": ["proposed", "quarantined", "tested", "verified", "promoted", "deprecated", "blocked"] },
+    "input_schema": { "type": "object" },
+    "output_schema": { "type": "object" },
+    "permission_manifest": { "$ref": "./permission-manifest.schema.json" }
+  }
+}
+

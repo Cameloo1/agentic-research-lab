@@ -1,0 +1,19 @@
+{
+  "domain": "quant",
+  "capabilities": ["historical backtest", "walk-forward test", "robustness test", "strategy report", "risk metrics"],
+  "default_permissions": {
+    "filesystem": {
+      "read_roots": ["./workspace"],
+      "write_roots": [".arl/runs/{run_id}/workspace"],
+      "forbidden_roots": ["~/.ssh", "~/.aws", "~/.codex"]
+    },
+    "network": { "mode": "none", "allowlist": [] },
+    "commands": { "allow": ["python"], "deny": ["brokerage", "order", "danger-full-access"] },
+    "secrets": { "mode": "none", "allowed_names": [] },
+    "mcp": { "enabled": false, "allowed_servers": [], "require_approval": true },
+    "tools": { "allow": [], "deny": [], "require_manifests": true }
+  },
+  "verifier_rules": ["backtests must be historical/read-only", "risk claims need metrics"],
+  "forbidden_actions": ["live trading", "brokerage connection", "order placement"],
+  "forbidden_claims": ["guaranteed profit", "risk-free return"]
+}
